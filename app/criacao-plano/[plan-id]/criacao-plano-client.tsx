@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@heroui/react";
@@ -8,11 +8,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowRotateRight,
-  Calendar,
   Check,
   ChevronDown,
-  Clock,
-  Lock,
   Xmark,
 } from "@gravity-ui/icons";
 import type { PlanStage } from "@prisma/client";
@@ -101,10 +98,47 @@ const ADJUST_PLAN_QUESTION: QuestionPayload = {
   ],
 };
 
-function formatDateShort(isoDate: string): string {
-  const parts = isoDate.split("-");
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}`;
+interface TrailTaskItem {
+  taskId: string;
+  order: number;
+  title: string;
+  scheduleLabel: string;
+}
+
+function buildTrailTasks(planStructure: PlanStructure): TrailTaskItem[] {
+  const sortedTasks = [...planStructure.tasks].sort(
+    (a, b) => a.order - b.order,
+  );
+
+  return sortedTasks.map((task) => {
+    const dayLabel =
+      DAY_LABELS[task.schedule.dayOfWeek] ?? task.schedule.dayOfWeek;
+    const parts = task.schedule.date.split("-");
+    const dateShort =
+      parts.length === 3 ? `${parts[2]}/${parts[1]}` : task.schedule.date;
+
+    return {
+      taskId: task.taskId,
+      order: task.order,
+      title: task.title,
+      scheduleLabel: `${dayLabel} ${dateShort} · ${task.schedule.startTime}`,
+    };
+  });
+}
+
+function formatRoutinePace(planStructure: PlanStructure): string {
+  const durations = planStructure.tasks
+    .map((t) => t.schedule.durationMinutes)
+    .filter((d) => d > 0);
+
+  if (durations.length > 0) {
+    const avgMinutes = Math.round(
+      durations.reduce((sum, d) => sum + d, 0) / durations.length,
+    );
+    return `${avgMinutes} min por dia`;
+  }
+
+  return `${planStructure.routineContract.weeklyHours}h por semana`;
 }
 
 export function CriacaoPlanoClient({
@@ -132,6 +166,12 @@ export function CriacaoPlanoClient({
   const [scheduleConflicts, setScheduleConflicts] = useState<
     ScheduleConflictSlot[]
   >([]);
+  const trailListRef = useRef<HTMLOListElement | null>(null);
+  const trailItemRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const [beeY, setBeeY] = useState(0);
+  const [trailEndY, setTrailEndY] = useState(0);
+  const [nodeThresholds, setNodeThresholds] = useState<number[]>([]);
+  const [isDescentComplete, setIsDescentComplete] = useState(false);
 
   const requestNextStep = useCallback(
     async (answer?: QuestionAnswer) => {
@@ -377,6 +417,79 @@ export function CriacaoPlanoClient({
     };
   }, [applyApiResponse, requestNextStep]);
 
+  useEffect(() => {
+    if (!planStructure) {
+      setBeeY(0);
+      setTrailEndY(0);
+      setNodeThresholds([]);
+      setIsDescentComplete(false);
+      return;
+    }
+
+    let rafId = 0;
+
+    const startAnimation = () => {
+      const listEl = trailListRef.current;
+      if (!listEl) return;
+
+      const thresholds = planStructure.tasks.map((_, idx) => {
+        const itemEl = trailItemRefs.current[idx];
+        return itemEl ? itemEl.offsetTop + 14 : idx * 56 + 14;
+      });
+
+      const lastThreshold = thresholds[thresholds.length - 1] ?? 14;
+      const finalY = Math.max(lastThreshold + 24, listEl.offsetHeight - 8);
+      setNodeThresholds(thresholds);
+      setTrailEndY(finalY);
+      setBeeY(thresholds[0] ?? 14);
+      setIsDescentComplete(false);
+
+      const startY = thresholds[0] ?? 14;
+      const distance = Math.max(0, finalY - startY);
+      if (distance === 0) {
+        setBeeY(finalY);
+        setIsDescentComplete(true);
+        return;
+      }
+
+      const duration = Math.min(
+        2400,
+        Math.max(1150, planStructure.tasks.length * 210),
+      );
+      const startTime = performance.now();
+
+      const tick = (now: number) => {
+        const elapsed = now - startTime;
+        const rawProgress = Math.min(1, Math.max(0, elapsed / duration));
+        const eased =
+          rawProgress < 0.25
+            ? 2 * rawProgress * rawProgress
+            : 1 - Math.pow(-2 * rawProgress + 2, 2) / 2;
+
+        const currentY = startY + distance * eased;
+        setBeeY(currentY);
+
+        if (rawProgress < 1) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          setBeeY(finalY);
+          setIsDescentComplete(true);
+        }
+      };
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const timeoutId = window.setTimeout(startAnimation, 60);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [planStructure]);
+
   const renderCriteriaButton = (visibilityClassName: string) => {
     if (!planStructure) return null;
 
@@ -403,7 +516,7 @@ export function CriacaoPlanoClient({
   };
 
   const header = (
-    <header className="w-full max-w-[1040px] mx-auto flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-30 py-2.5 sm:py-3 bg-[#FFFDF8] w-full max-w-[1040px] mx-auto flex items-center justify-between gap-3">
       <AnimatedLogo className="hidden sm:block h-11 w-auto shrink-0" />
 
       {question && stepProgress && stepProgress.totalSteps > 0 && (
@@ -538,234 +651,313 @@ export function CriacaoPlanoClient({
   }
 
   if (planStructure) {
-    const visibleTasks = planStructure.tasks.slice(0, 3);
-    const hiddenTasks = planStructure.tasks.slice(3);
-    const previewHiddenTasks = hiddenTasks.slice(0, 2);
-
-    const renderTaskItem = (task: (typeof planStructure.tasks)[number]) => {
-      const isLocked = task.lockState.isLocked;
-      const dayLabel =
-        DAY_LABELS[task.schedule.dayOfWeek] ?? task.schedule.dayOfWeek;
-
-      return (
-        <li
-          key={task.taskId}
-          className={`rounded-2xl border p-4 transition-colors ${
-            isLocked
-              ? "bg-[#F3EFE6]/55 border-[#2D3142]/8"
-              : "bg-[#FFFFFF] border-[#5B8DEF]"
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            <span
-              className={`mt-0.5 size-7 rounded-lg flex items-center justify-center shrink-0 font-sans text-xs font-semibold tabular-nums ${
-                isLocked
-                  ? "bg-[#F3EFE6] text-[#646B82]"
-                  : "bg-[#5B8DEF] text-[#FFFFFF]"
-              }`}
-            >
-              {isLocked ? <Lock className="size-3.5" /> : task.order}
-            </span>
-
-            <div className="flex-1 min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-sans text-sm font-semibold text-[#2D3142]">
-                  {task.title}
-                </p>
-                <span className="font-sans text-xs font-medium text-[#646B82] tabular-nums">
-                  {dayLabel} {formatDateShort(task.schedule.date)} ·{" "}
-                  {task.schedule.startTime}
-                </span>
-              </div>
-
-              <p className="font-sans text-xs leading-relaxed text-[#646B82]">
-                {task.whyItMatters}
-              </p>
-
-              <p className="font-sans text-xs text-[#646B82] tabular-nums pt-1">
-                {task.schedule.timeBreakdown.consumeMinutes} min estudo +{" "}
-                {task.schedule.timeBreakdown.practiceMinutes} min prática
-              </p>
-            </div>
-          </div>
-        </li>
-      );
-    };
+    const trailTasks = buildTrailTasks(planStructure);
+    const routinePace = formatRoutinePace(planStructure);
+    const weeklyHoursLabel = `${planStructure.routineContract.weeklyHours}h por semana`;
 
     return (
       <>
         {header}
-        <div className="mt-6 sm:my-auto py-2 sm:py-8 w-full max-w-2xl mx-auto space-y-3 sm:space-y-5 animate-question-enter">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#E8F0FE] px-3 py-1.5 font-sans text-xs font-medium text-[#5B8DEF] tabular-nums">
-                <Calendar className="size-3.5" />
-                <span className="font-semibold">
-                  {planStructure.routineContract.totalWeeks}{" "}
-                  {planStructure.routineContract.totalWeeks === 1
-                    ? "semana"
-                    : "semanas"}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF0E5] px-3 py-1.5 font-sans text-xs font-medium text-[#2D3142]/60 tabular-nums">
-                <Clock className="size-3.5 text-[#FF9B85]" />
-                <span className="font-semibold">
-                  {planStructure.routineContract.weeklyHours}h por semana
-                </span>
-              </span>
+        <div className="mt-3 sm:mt-6 py-2 pb-10 w-full max-w-xl mx-auto space-y-5 animate-question-enter">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-sans text-xs font-medium text-[#646B82]">
+                Seu objetivo
+              </p>
+              {renderCriteriaButton("hidden sm:inline-flex")}
             </div>
-            {renderCriteriaButton("hidden sm:inline-flex")}
+
+            <h1 className="font-display text-lg sm:text-xl font-medium text-[#2D3142] leading-snug max-w-[55ch]">
+              {planStructure.objective.clearGoal}
+            </h1>
+
+            {/* Compact Routine Pill */}
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F0FE] px-2.5 py-1">
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="size-3 shrink-0"
+              >
+                <path
+                  d="M12 2 L14.4 9.6 L22 12 L14.4 14.4 L12 22 L9.6 14.4 L2 12 L9.6 9.6 Z"
+                  fill="#FFE07D"
+                />
+              </svg>
+              <p className="font-sans text-[11px] sm:text-xs font-medium text-[#5B8DEF] tabular-nums">
+                <span>{weeklyHoursLabel}</span>
+                <span className="mx-1 opacity-75">·</span>
+                <span>{routinePace}</span>
+              </p>
+            </div>
+
+            {/* Vertical Flight Trail */}
+            <div className="relative pt-0 pb-8">
+              <style>{`
+                @keyframes trail-bee-idle {
+                  0%, 100% { transform: translateY(0px); }
+                  50% { transform: translateY(3px); }
+                }
+                @keyframes trail-wing-flap {
+                  0%, 100% { transform: rotate(-18deg) scaleY(1); }
+                  50% { transform: rotate(-8deg) scaleY(0.78); }
+                }
+              `}</style>
+
+              {/* Top solid connector from pill to Node 1 */}
+              <span
+                aria-hidden="true"
+                className="absolute left-4 -translate-x-1/2 -top-2.5 h-6 w-0.5 bg-[#5B8DEF]"
+              />
+
+              {/* Faint background guide dotted line for the full trail */}
+              {trailEndY > 8 && (
+                <span
+                  aria-hidden="true"
+                  style={{ height: `${Math.max(0, trailEndY - 8)}px` }}
+                  className="absolute left-4 -translate-x-1/2 top-[14px] border-l-2 border-dotted border-[#2D3142]/12 pointer-events-none"
+                />
+              )}
+
+              {/* Active coral dotted line drawn progressively by the descending bee */}
+              {beeY > 8 && (
+                <span
+                  aria-hidden="true"
+                  style={{ height: `${Math.max(0, beeY - 8)}px` }}
+                  className="absolute left-4 -translate-x-1/2 top-[14px] border-l-2 border-dotted border-[#FF9B85] pointer-events-none"
+                />
+              )}
+
+              <ol ref={trailListRef} className="relative">
+                {trailTasks.map((task, index) => {
+                  const isFirst = index === 0;
+                  const threshold = nodeThresholds[index] ?? index * 56 + 14;
+                  const isUnlocked =
+                    isFirst || isDescentComplete || beeY >= threshold - 4;
+
+                  return (
+                    <li
+                      key={task.taskId}
+                      ref={(el) => {
+                        trailItemRefs.current[index] = el;
+                      }}
+                      className="relative pl-10"
+                    >
+                      {/* Node circle centered on left-4 */}
+                      {isFirst ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-4 -translate-x-1/2 top-3.5 -translate-y-1/2 size-3.5 rounded-full bg-[#5B8DEF] ring-[4px] ring-[#E8F0FE] z-10"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute left-4 -translate-x-1/2 top-3.5 -translate-y-1/2 size-3 rounded-full border-2 transition-all duration-300 z-10 ${
+                            isUnlocked
+                              ? "bg-[#FFFDF8] border-[#5B8DEF] scale-100 ring-2 ring-[#E8F0FE]"
+                              : "bg-[#F3EFE6] border-[#646B82]/35 scale-75"
+                          }`}
+                        />
+                      )}
+
+                      <div
+                        className={`pt-1 pb-4 transition-all duration-300 ${
+                          isUnlocked
+                            ? "opacity-100 translate-x-0"
+                            : "opacity-35 translate-x-1"
+                        }`}
+                      >
+                        <p className="font-sans text-[11px] font-medium text-[#646B82] tabular-nums">
+                          <span>Sessão {task.order}</span>
+                          <span className="mx-1 text-[#646B82]/70">·</span>
+                          {isFirst ? (
+                            <span className="font-semibold text-[#5B8DEF]">
+                              agora
+                            </span>
+                          ) : (
+                            <span>{task.scheduleLabel}</span>
+                          )}
+                        </p>
+                        <p className="font-sans text-sm sm:text-[15px] font-semibold text-[#2D3142] leading-snug mt-0.5">
+                          {task.title}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {/* Single continuous descending & landing Profile Bee centered on left-4 */}
+              {trailEndY > 0 && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    transform: `translate3d(-50%, ${beeY}px, 0)`,
+                  }}
+                  className="absolute left-4 top-0 z-20 pointer-events-none will-change-transform"
+                >
+                  <svg
+                    viewBox="-18 -4 36 36"
+                    className={`w-9 h-9 overflow-visible ${
+                      isDescentComplete
+                        ? "animate-[trail-bee-idle_2.4s_ease-in-out_infinite]"
+                        : ""
+                    }`}
+                  >
+                    {/* Translated so the bee levels horizontally at the end */}
+                    <g
+                      style={{
+                        transform: isDescentComplete
+                          ? "translate(2px, 10px) rotate(0deg)"
+                          : "translate(6.9px, 11px) rotate(58deg)",
+                      }}
+                      className="transition-transform duration-500 ease-out"
+                    >
+                      <ellipse
+                        cx="-2"
+                        cy="-12"
+                        rx="7.5"
+                        ry="4.6"
+                        fill="#95E1B0"
+                        transform="rotate(-18 -2 -12)"
+                      />
+                      <ellipse
+                        cx="3"
+                        cy="-11"
+                        rx="6.2"
+                        ry="3.8"
+                        transform="rotate(-8 3 -11)"
+                        fill="#95E1B0"
+                        opacity="0.88"
+                      />
+                      <rect
+                        x="-13"
+                        y="-8.5"
+                        width="26"
+                        height="17"
+                        rx="8.5"
+                        fill="#FFE07D"
+                      />
+                      <path
+                        d="M -4 -8.2 L -4 8.2 M 2.5 -8.2 L 2.5 8.2"
+                        stroke="#5B8DEF"
+                        strokeWidth="3.2"
+                        strokeLinecap="round"
+                      />
+                      <circle cx="8.2" cy="-1.4" r="1.7" fill="#2D3142" />
+                      <path
+                        d="M 7.5 2.4 Q 9.3 3.9 10.8 2.2"
+                        fill="none"
+                        stroke="#2D3142"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M 10.5 -5.8 Q 14.5 -10.5 17.5 -8.2"
+                        fill="none"
+                        stroke="#2D3142"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                      <circle cx="17.8" cy="-8.1" r="2" fill="#FF9B85" />
+                    </g>
+                  </svg>
+                </div>
+              )}
+            </div>
           </div>
 
-          <header className="flex flex-col sm:flex-row items-start sm:items-center gap-0 sm:gap-3">
-            <MascotBee
-              pose="standard"
-              lookAtUser
-              className="w-20 h-16 sm:w-20 sm:h-20 shrink-0 -ml-2 -mb-1 sm:ml-0 sm:mb-0"
-            />
-            <div className="space-y-1 max-w-[65ch]">
-              <p className="font-sans text-xs sm:text-sm font-medium text-[#646B82]">
-                Seu plano está pronto
+          {scheduleConflicts.length > 0 && (
+            <div className="rounded-2xl border border-[#FF9B85] bg-[#FFF0E5] p-4 space-y-3">
+              <p className="font-sans text-sm font-semibold text-[#2D3142]">
+                Estes horários já estão reservados por outro plano seu:
               </p>
-              <h1 className="font-display text-lg sm:text-xl font-medium text-[#2D3142] leading-snug">
-                {planStructure.objective.clearGoal}
-              </h1>
+              <ul className="space-y-1">
+                {scheduleConflicts.map((slot) => (
+                  <li
+                    key={`${slot.dayOfWeek}-${slot.startTime}`}
+                    className="font-sans text-xs text-[#646B82] tabular-nums"
+                  >
+                    {DAY_LABELS[slot.dayOfWeek] ?? slot.dayOfWeek} ·{" "}
+                    {slot.startTime} · {slot.durationMinutes} min
+                  </li>
+                ))}
+              </ul>
+              <Button
+                type="button"
+                isDisabled={isSubmitting}
+                onPress={() => void handleConflictAdjust()}
+                className="h-9 px-4 rounded-lg bg-[#FF9B85] hover:bg-[#ff8a70] font-sans text-[#FFFFFF] font-semibold text-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ArrowRotateRight className="size-3.5" />
+                <span>Ajustar cronograma</span>
+              </Button>
             </div>
-          </header>
+          )}
 
-        {scheduleConflicts.length > 0 && (
-          <div className="rounded-2xl border border-[#FF9B85] bg-[#FFF0E5] p-4 space-y-3">
-            <p className="font-sans text-sm font-semibold text-[#2D3142]">
-              Estes horários já estão reservados por outro plano seu:
-            </p>
-            <ul className="space-y-1">
-              {scheduleConflicts.map((slot) => (
-                <li
-                  key={`${slot.dayOfWeek}-${slot.startTime}`}
-                  className="font-sans text-xs text-[#646B82] tabular-nums"
-                >
-                  {DAY_LABELS[slot.dayOfWeek] ?? slot.dayOfWeek} ·{" "}
-                  {slot.startTime} · {slot.durationMinutes} min
-                </li>
-              ))}
-            </ul>
+          <div className="flex flex-row items-center gap-2.5 sm:gap-3 pt-1">
             <Button
               type="button"
               isDisabled={isSubmitting}
-              onPress={() => void handleConflictAdjust()}
-              className="h-9 px-4 rounded-lg bg-[#FF9B85] hover:bg-[#ff8a70] font-sans text-[#FFFFFF] font-semibold text-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              onPress={() => setIsAdjustingPlan(true)}
+              className="flex-1 sm:flex-initial h-11 px-4 sm:px-5 rounded-xl bg-[#F3EFE6] hover:bg-[#e8e2d5] font-sans text-[#2D3142] font-semibold text-xs sm:text-sm transition-colors inline-flex items-center justify-center cursor-pointer"
             >
-              <ArrowRotateRight className="size-3.5" />
-              <span>Ajustar cronograma</span>
+              Recusar e ajustar
+            </Button>
+
+            <Button
+              type="button"
+              isDisabled={isSubmitting}
+              onPress={() => void handleAcceptPlan()}
+              className="flex-1 sm:flex-initial h-11 px-4 sm:px-6 rounded-xl bg-[#FF9B85] hover:bg-[#ff8a70] font-sans text-[#FFFFFF] font-semibold text-xs sm:text-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Aceitar plano</span>
+              <ArrowRight className="size-4" />
             </Button>
           </div>
-        )}
-
-        <div className="flex flex-row items-center gap-2.5 sm:gap-3 pt-1">
-          <Button
-            type="button"
-            isDisabled={isSubmitting}
-            onPress={() => setIsAdjustingPlan(true)}
-            className="flex-1 sm:flex-initial h-11 px-4 sm:px-5 rounded-xl bg-[#F3EFE6] hover:bg-[#e8e2d5] font-sans text-[#2D3142] font-semibold text-xs sm:text-sm transition-colors inline-flex items-center justify-center cursor-pointer"
-          >
-            Recusar e ajustar
-          </Button>
-
-          <Button
-            type="button"
-            isDisabled={isSubmitting}
-            onPress={() => void handleAcceptPlan()}
-            className="flex-1 sm:flex-initial h-11 px-4 sm:px-6 rounded-xl bg-[#FF9B85] hover:bg-[#ff8a70] font-sans text-[#FFFFFF] font-semibold text-xs sm:text-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>Aceitar plano</span>
-            <ArrowRight className="size-4" />
-          </Button>
         </div>
 
-        <section className="space-y-3">
-          <h2 className="font-display text-lg font-medium text-[#2D3142]">
-            Sessões da sua jornada
-          </h2>
-
-          <ol className="space-y-2.5">{visibleTasks.map(renderTaskItem)}</ol>
-
-          {hiddenTasks.length > 0 && (
-            <div className="relative mt-2.5 overflow-hidden rounded-2xl">
-              <ol
-                aria-hidden="true"
-                className="space-y-2.5 select-none pointer-events-none blur-[2px] opacity-60"
-              >
-                {previewHiddenTasks.map(renderTaskItem)}
-              </ol>
-
-              <div className="absolute inset-0 bg-gradient-to-b from-[#FFFDF8]/20 via-[#FFFDF8]/88 to-[#FFFDF8] flex flex-col items-center justify-end pb-4 pt-10 px-4 text-center">
-                <span className="size-10 rounded-2xl bg-[#FFF0E5] border border-[#FF9B85]/30 flex items-center justify-center text-[#FF9B85] mb-2.5">
-                  <Lock className="size-4" />
-                </span>
-
-                <p className="font-display text-base sm:text-lg font-medium mb-4 text-[#2D3142]">
-                  Mais {hiddenTasks.length}{" "}
-                  {hiddenTasks.length === 1
-                    ? "sessão planejada"
-                    : "sessões planejadas"}{" "}
-                  na sua jornada
-                </p>
-
-                <Button
+        {isCriteriaPopupOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-[#2D3142]/15 backdrop-blur-[1px]"
+              onClick={() => setIsCriteriaPopupOpen(false)}
+              aria-hidden="true"
+            />
+            <aside
+              role="dialog"
+              aria-label="Metas do plano"
+              className="fixed top-20 left-4 right-4 sm:left-auto sm:top-20 sm:right-8 sm:w-96 z-50 rounded-2xl bg-[#FFFFFF] border-2 border-[#5B8DEF]/30 shadow-lg p-5 space-y-3 max-h-[75vh] overflow-y-auto animate-question-enter"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-medium text-[#2D3142]">
+                  O que você vai conquistar
+                </h2>
+                <button
                   type="button"
-                  className="h-10 px-5 rounded-xl bg-[#FF9B85] hover:bg-[#ff8a70] font-sans text-[#FFFFFF] font-semibold text-xs sm:text-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                  aria-label="Fechar metas do plano"
+                  onClick={() => setIsCriteriaPopupOpen(false)}
+                  className="p-1 rounded-lg text-[#646B82] hover:text-[#2D3142] hover:bg-[#F3EFE6] transition-colors cursor-pointer"
                 >
-                  <Lock className="size-3.5" />
-                  <span>Desbloquear plano completo</span>
-                </Button>
+                  <Xmark className="size-4" />
+                </button>
               </div>
-            </div>
-          )}
-        </section>
-      </div>
 
-      {isCriteriaPopupOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-[#2D3142]/15 backdrop-blur-[1px]"
-            onClick={() => setIsCriteriaPopupOpen(false)}
-            aria-hidden="true"
-          />
-          <aside
-            role="dialog"
-            aria-label="Metas do plano"
-            className="fixed top-20 left-4 right-4 sm:left-auto sm:top-20 sm:right-8 sm:w-96 z-50 rounded-2xl bg-[#FFFFFF] border-2 border-[#5B8DEF]/30 shadow-lg p-5 space-y-3 max-h-[75vh] overflow-y-auto animate-question-enter"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-medium text-[#2D3142]">
-                O que você vai conquistar
-              </h2>
-              <button
-                type="button"
-                aria-label="Fechar metas do plano"
-                onClick={() => setIsCriteriaPopupOpen(false)}
-                className="p-1 rounded-lg text-[#646B82] hover:text-[#2D3142] hover:bg-[#F3EFE6] transition-colors cursor-pointer"
-              >
-                <Xmark className="size-4" />
-              </button>
-            </div>
-
-            <ul className="space-y-2.5">
-              {planStructure.objective.successCriteria.map((criterion) => (
-                <li
-                  key={criterion}
-                  className="flex items-start gap-2.5 font-sans font-medium text-xs leading-relaxed text-[#2D3142]/80"
-                >
-                  <span className="mt-0.5 size-5 rounded-full bg-[#95E1B0]/35 flex items-center justify-center shrink-0">
-                    <Check className="size-3.5 text-[#2D3142]" />
-                  </span>
-                  <span>{criterion}</span>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        </>
-      )}
+              <ul className="space-y-2.5">
+                {planStructure.objective.successCriteria.map((criterion) => (
+                  <li
+                    key={criterion}
+                    className="flex items-start gap-2.5 font-sans font-medium text-xs leading-relaxed text-[#2D3142]/80"
+                  >
+                    <span className="mt-0.5 size-5 rounded-full bg-[#95E1B0]/35 flex items-center justify-center shrink-0">
+                      <Check className="size-3.5 text-[#2D3142]" />
+                    </span>
+                    <span>{criterion}</span>
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          </>
+        )}
       </>
     );
   }
