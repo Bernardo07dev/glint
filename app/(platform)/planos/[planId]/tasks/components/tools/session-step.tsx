@@ -661,7 +661,7 @@ export function SessionStep({
       {/* WORKSPACE SPLIT-SCREEN (ESTILO LEETCODE) */}
       <div
         ref={splitContainerRef}
-        className={`relative flex flex-1 min-h-0 w-full gap-0 p-2 sm:p-2.5 ${
+        className={`relative flex flex-1 min-h-0 w-full gap-0 p-0 sm:p-2.5 ${
           isDragging ? "select-none cursor-col-resize" : ""
         }`}
       >
@@ -728,13 +728,13 @@ export function SessionStep({
           style={{
             width: showLeftColumn ? `${leftWidthPct}%` : "0%",
           }}
-          className={`relative shrink-0 flex-col overflow-hidden rounded-2xl bg-white max-lg:w-full! ${
+          className={`relative shrink-0 flex-col overflow-hidden rounded-none bg-white sm:rounded-2xl max-lg:w-full! ${
             isDragging
               ? ""
               : "transition-[width,min-width,max-width,opacity,border-width] duration-300 ease-out"
           } ${
             showLeftColumn
-              ? "border border-[#2D3142]/10 shadow-2xs lg:min-w-[260px] lg:max-w-[680px] lg:opacity-100"
+              ? "border-0 sm:border sm:border-[#2D3142]/10 sm:shadow-2xs lg:min-w-[260px] lg:max-w-[680px] lg:opacity-100"
               : "lg:min-w-0 lg:max-w-0 lg:border-0 lg:opacity-0 lg:pointer-events-none"
           } ${
             mobilePane === "roadmap" ? "flex" : "hidden lg:flex"
@@ -872,12 +872,12 @@ export function SessionStep({
         {/* PAINEL DIREITO: CONTEÚDO PRINCIPAL (VÍDEO, GUIA OU QUIZ) */}
         <section
           aria-label="Conteúdo do passo"
-          className={`flex-1 min-w-0 min-h-0 flex-col overflow-hidden rounded-2xl border border-[#2D3142]/10 bg-white shadow-2xs ${
+          className={`flex-1 min-w-0 min-h-0 flex-col overflow-hidden rounded-none border-0 bg-white sm:rounded-2xl sm:border sm:border-[#2D3142]/10 sm:shadow-2xs ${
             mobilePane === "content" ? "flex" : "hidden lg:flex"
           }`}
         >
           {/* Barra superior do Painel Direito */}
-          <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-4 pt-1">
+          <div className="flex h-11 sm:h-12 shrink-0 items-center justify-between gap-3 px-4 sm:pt-1">
             <div className="flex min-w-0 items-center gap-2">
               {ToolIcon && (
                 <span
@@ -896,7 +896,13 @@ export function SessionStep({
 
           {/* Palco com scroll na extrema direita e StepTrail vertical sempre visível */}
           <div className="relative flex-1 min-h-0">
-            <div className="h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7 md:pr-16 lg:px-10 lg:pr-18">
+            <div
+              className={`h-full overflow-y-auto sm:px-8 sm:py-7 md:pr-16 lg:px-10 lg:pr-18 ${
+                step.toolRef === "video"
+                  ? "px-0 pt-0 pb-24"
+                  : "px-4 py-5 pb-24"
+              }`}
+            >
               <div className="mx-auto w-full max-w-5xl space-y-4">
                 {gateNotice && gateNotice.type === "quiz" && (
                   <div
