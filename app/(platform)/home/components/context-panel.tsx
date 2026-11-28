@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowChevronRight, Calendar } from "@gravity-ui/icons";
-import { MascotBee, type MascotBeePose } from "@/app/components/mascot-bee";
+import { ArrowRight, Calendar } from "@gravity-ui/icons";
 import type { ResolvedNextTask, WeeklyRhythm } from "@/lib/plan/plan-structure";
 
 interface ContextPanelProps {
@@ -9,45 +8,6 @@ interface ContextPanelProps {
   nextTask: ResolvedNextTask | null;
   completedToday: boolean;
   onOpenReschedule: () => void;
-}
-
-export function MentorNote({
-  nextTask,
-  completedToday,
-  className = "",
-}: {
-  nextTask: ResolvedNextTask | null;
-  completedToday: boolean;
-  className?: string;
-}) {
-  let mentorPose: MascotBeePose = "standard";
-  let mentorNote = "Um passo curto por dia vale mais que maratonas esporádicas.";
-
-  if (completedToday) {
-    mentorPose = "celebrating";
-    mentorNote = "Você fechou sua meta de hoje. Descanso também faz parte do aprendizado.";
-  } else if (nextTask?.isTodayOrPast && nextTask.isEnriched) {
-    mentorPose = "focus";
-    mentorNote = "Sua sessão de hoje já está separada e pronta. É só dar o play.";
-  } else if (nextTask && !nextTask.isTodayOrPast) {
-    mentorPose = "sleepy";
-    mentorNote = "Hoje é dia livre na sua rotina. Nos vemos no próximo horário combinado.";
-  }
-
-  return (
-    <div className={`flex items-center gap-2.5 px-1 ${className}`}>
-      <MascotBee pose={mentorPose} className="h-12 w-12 shrink-0" />
-      <div className="relative flex-1 rounded-2xl bg-white border border-[#FF9B85]/25 px-3.5 py-2.5">
-        <span
-          aria-hidden="true"
-          className="absolute -left-1.5 top-1/2 -translate-y-1/2 size-3 rotate-45 bg-white border-l border-b border-[#FF9B85]/25"
-        />
-        <p className="relative font-sans font-medium text-xs leading-relaxed text-[#2D3142]/80">
-          {mentorNote}
-        </p>
-      </div>
-    </div>
-  );
 }
 
 export function ContextPanel({
@@ -124,25 +84,16 @@ export function ContextPanel({
         <button
           type="button"
           onClick={onOpenReschedule}
-          className="group w-full flex items-center gap-3 rounded-2xl bg-white border border-[#2D3142]/8 px-3.5 py-3 text-left transition-colors hover:border-[#5B8DEF]/30 hover:bg-[#E8F0FE]/40 cursor-pointer"
+          className="group w-full flex items-center justify-between gap-2 rounded-xl bg-white/60 px-3.5 py-3 text-left text-[0.8rem] font-medium text-[#646B82] transition-colors hover:bg-white hover:text-[#5B8DEF] cursor-pointer"
         >
-          <span className="size-9 shrink-0 rounded-xl bg-[#E8F0FE] text-[#5B8DEF] flex items-center justify-center transition-colors group-hover:bg-[#5B8DEF] group-hover:text-white">
-            <Calendar className="size-4" />
-          </span>
-          <span className="flex-1 min-w-0 whitespace-nowrap text-[0.8rem] font-semibold text-[#2D3142]">
+          <span className="inline-flex items-center gap-2">
+            <Calendar className="size-3.5" />
             Reagendar próxima sessão
           </span>
-          <ArrowChevronRight className="size-4 shrink-0 text-[#646B82]/60 transition-all group-hover:translate-x-0.5 group-hover:text-[#5B8DEF]" />
+          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
         </button>
       )}
       </div>
-
-      {/* Recado do Mentor (desktop) */}
-      <MentorNote
-        nextTask={nextTask}
-        completedToday={completedToday}
-        className="hidden lg:flex"
-      />
     </aside>
   );
 }

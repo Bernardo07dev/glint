@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { refreshUserAnimationPhrases } from "@/lib/animations/phrases";
 import { parsePlanStructure } from "@/lib/plan/plan-structure";
 import { prisma } from "@/lib/infra/prisma";
 import {
@@ -249,6 +250,13 @@ export async function enrichPlanTaskDirect(
           ]
         : []),
     ]);
+
+    await refreshUserAnimationPhrases({
+      userId: planTask.plan.userId,
+      columns: ["homeSplashReady"],
+      event: "task_enriched_ready",
+      context: `Aula "${planTask.title}" pronta (${planTask.consumeMinutes + planTask.practiceMinutes} min): ${planTask.whyItMatters}`,
+    });
 
     return {
       skipped: false,

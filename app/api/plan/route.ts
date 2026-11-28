@@ -143,6 +143,15 @@ export async function POST(request: NextRequest) {
         console.error("Falha ao atualizar o knowledge graph do aluno:", error);
       }
 
+      after(() =>
+        refreshUserAnimationPhrases({
+          userId,
+          columns: ["planCreation", "homeSplashReady"],
+          event: "plan_adjust_feedback",
+          context: `Plano "${plan.refinedGoal ?? plan.rawInput}" | ajuste pedido: ${feedback}`,
+        }),
+      );
+
       return NextResponse.json(generatingPayload);
     }
 
@@ -152,6 +161,17 @@ export async function POST(request: NextRequest) {
         answer,
         plan.user.knowledgeGraph,
       );
+
+      if (answer) {
+        after(() =>
+          refreshUserAnimationPhrases({
+            userId,
+            columns: ["planCreation", "homeSplashReady"],
+            event: "plan_refining_goal",
+            context: `Plano "${payload.refinedGoal ?? plan.rawInput}" | resposta: ${JSON.stringify(answer)}`,
+          }),
+        );
+      }
 
       if (payload.stage !== "INTERVIEWING_STEPS" || !payload.refinedGoal) {
         return NextResponse.json(payload);
@@ -208,6 +228,17 @@ export async function POST(request: NextRequest) {
         await getOccupiedSlots(userId, plan.id),
       );
 
+      if (answer) {
+        after(() =>
+          refreshUserAnimationPhrases({
+            userId,
+            columns: ["planCreation", "homeSplashReady"],
+            event: "plan_interview_answer",
+            context: `Plano "${plan.refinedGoal ?? plan.rawInput}" | etapa: ${interviewPayload.stage} | resposta: ${JSON.stringify(answer)}`,
+          }),
+        );
+      }
+
       return NextResponse.json(interviewPayload);
     }
 
@@ -240,6 +271,15 @@ export async function POST(request: NextRequest) {
       } catch (error) {
         console.error("Falha ao atualizar o knowledge graph do aluno:", error);
       }
+
+      after(() =>
+        refreshUserAnimationPhrases({
+          userId,
+          columns: ["planCreation", "homeSplashReady"],
+          event: "plan_structure_generated",
+          context: `Estrutura de aulas gerada para "${plan.refinedGoal ?? plan.rawInput}".`,
+        }),
+      );
 
       return NextResponse.json(generatingPayload);
     }

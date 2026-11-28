@@ -16,7 +16,7 @@ interface AnimationStageShellProps {
 }
 
 /**
- * Palco Full-Screen (100dvh) padronizado (steering/DYNAMIC_ANIMATIONS.md):
+ * Palco Full-Screen (100dvh) padronizado (openspec/specs/dynamic-animations/spec.md):
  * - Mais de 75% do centro da tela livre para a coreografia vetorial
  * - Halos Aquarela Viva em camadas de profundidade
  * - Balão de Fala editorial em Fraunces no topo apontando para a Abelhinha abaixo

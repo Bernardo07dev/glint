@@ -46,7 +46,7 @@ export function AnimationsShowcaseClient() {
           <button
             type="button"
             onClick={() => setHudVisible(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#2D3142] px-4 py-2.5 text-xs font-semibold text-[#FFFDF8] transition-transform hover:scale-105"
+            className="inline-flex items-center gap-2 rounded-full bg-[#2D3142] px-4 py-2.5 text-xs font-semibold text-[#FFFDF8] transition-transform hover:scale-105 cursor-pointer"
           >
             <Eye className="size-4" />
             <span>Mostrar animações</span>
@@ -70,7 +70,7 @@ export function AnimationsShowcaseClient() {
                   key={sceneId}
                   type="button"
                   onClick={() => handleSelectScene(sceneId)}
-                  className={`group flex shrink-0 flex-col items-start rounded-xl px-3.5 py-2 text-left transition-all ${
+                  className={`group flex shrink-0 flex-col items-start rounded-xl px-3.5 py-2 text-left transition-all cursor-pointer ${
                     isSelected
                       ? "bg-[#2D3142] text-[#FFFDF8]"
                       : "bg-[#F3EFE6]/75 text-[#2D3142] hover:bg-[#E8F0FE]"
@@ -99,7 +99,7 @@ export function AnimationsShowcaseClient() {
             <button
               type="button"
               onClick={() => setHudVisible(false)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#2D3142] px-3.5 py-2.5 text-xs font-semibold text-[#FFFDF8] transition-opacity hover:opacity-90"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#2D3142] px-3.5 py-2.5 text-xs font-semibold text-[#FFFDF8] transition-opacity hover:opacity-90 cursor-pointer"
               title="Ocultar barra para ver a tela 100% limpa"
             >
               <EyeSlash className="size-3.5" />

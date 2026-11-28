@@ -170,16 +170,13 @@ export function NextTaskHero({
     return (
       <section className="rounded-2xl bg-white/75 border border-[#2D3142]/8 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <p className="text-[11px] font-medium text-[#646B82]/80 truncate">
-            {planTitle}
-          </p>
-          <h1 className="font-display text-base sm:text-lg font-medium text-[#2D3142] leading-snug">
-            {task.title}
-          </h1>
           <p className="text-[11px] text-[#646B82]/80 tabular-nums">
             {isTodayOrPast ? "Hoje" : formatWeekdayAndDatePt(task.schedule.date)} às{" "}
             {task.schedule.startTime} · {duration} min
           </p>
+          <h1 className="font-display text-base sm:text-lg font-medium text-[#2D3142] leading-snug">
+            {task.title}
+          </h1>
         </div>
 
         <Link
@@ -187,7 +184,7 @@ export function NextTaskHero({
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF9B85] hover:bg-[#f28972] text-white font-semibold text-xs px-4 py-2.5 transition-colors cursor-pointer shrink-0"
         >
           <Play className="size-3.5" />
-          <span>Preparar sessão</span>
+          <span>Ir para sessão</span>
         </Link>
       </section>
     );
@@ -197,16 +194,13 @@ export function NextTaskHero({
   return (
     <section className="rounded-2xl bg-white/75 border border-[#2D3142]/8 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="space-y-1 min-w-0">
-        <p className="text-[11px] font-medium text-[#646B82]/80 truncate">
-          {planTitle}
-        </p>
-        <h1 className="font-display text-base sm:text-lg font-medium text-[#2D3142] leading-snug">
-          {task.title}
-        </h1>
         <p className="text-[11px] text-[#646B82]/80 tabular-nums">
           {isTodayOrPast ? "Hoje" : formatWeekdayAndDatePt(task.schedule.date)} às{" "}
           {task.schedule.startTime} · {duration} min
         </p>
+        <h1 className="font-display text-base sm:text-lg font-medium text-[#2D3142] leading-snug">
+          {task.title}
+        </h1>
       </div>
 
       <Link

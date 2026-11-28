@@ -15,7 +15,7 @@ import type {
 } from "@/lib/plan/plan-structure";
 import { NextTaskHero } from "./components/next-task-hero";
 import { WeekStrip } from "./components/week-strip";
-import { ContextPanel, MentorNote } from "./components/context-panel";
+import { ContextPanel } from "./components/context-panel";
 import { RescheduleModal } from "./components/reschedule-modal";
 
 interface InCreationBanner {
@@ -79,13 +79,6 @@ export function HomeClient({
           )}
 
           <WeekStrip weeks={weeks} />
-
-          {/* Recado do Mentor (mobile, acima do card de plano) */}
-          <MentorNote
-            nextTask={nextTask}
-            completedToday={completedToday}
-            className="flex lg:hidden"
-          />
 
           <div className="space-y-3">
             <h2 className="font-display text-lg font-medium text-[#2D3142]">

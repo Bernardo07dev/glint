@@ -30,7 +30,7 @@ export function buildFirstAccessHeadline(userName?: string | null): string {
     return "Bem vindooo! Que bom te ter aqui.";
   }
   const firstName = cleaned.split(/\s+/)[0];
-  return `Bem vindooo! Que bom te ter aqui ${firstName}`;
+  return `Bem vindooo, ${firstName}! Que bom te ter aqui.`;
 }
 
 export function getFallbackAnimationHeadline(
