@@ -84,7 +84,11 @@ export function AnimationStageShell({
       )}
 
       {/* Balão de Fala da Abelhinha no topo (sem borda artificial no texto e sem sobrepor as antenas) */}
-      <div className="pointer-events-none relative z-10 mx-auto flex w-full max-w-xl flex-col items-center px-6 pt-5 text-center sm:pt-7">
+      <div
+        className={`pointer-events-none relative z-10 mx-auto flex w-full max-w-xl flex-col items-center px-6 text-center ${
+          topLeftAction ? "pt-16 sm:pt-7" : "pt-5 sm:pt-7"
+        }`}
+      >
         <div className="relative rounded-3xl bg-[#FFFDF8] px-5 py-3.5 border-2 border-[#F3EFE6] shadow-[0_10px_28px_-10px_rgba(45,49,66,0.08)]">
           <h1
             className="max-w-[34ch] font-display font-medium tracking-tight text-[#2D3142]"

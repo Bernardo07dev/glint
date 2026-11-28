@@ -25,6 +25,13 @@ export interface EnrichPlanTaskDirectResult {
 }
 
 /**
+ * Janela após a qual uma task presa em `GENERATING` é considerada órfã
+ * (worker cancelado/expirado pelo `maxDuration` sem chegar ao `catch`)
+ * e o lock pode ser reclamado por uma nova tentativa.
+ */
+export const ENRICHMENT_STALE_MS = 12 * 60 * 1000;
+
+/**
  * Shared atomic JIT enrichment executor used by both the Trigger.dev worker
  * (`trigger/enrich-plan-task.ts`) and the direct On-Demand Server Action
  * (`enrichTaskNowAction`).
@@ -35,7 +42,15 @@ export async function enrichPlanTaskDirect(
   const lock = await prisma.planTask.updateMany({
     where: {
       id: planTaskId,
-      enrichmentStatus: { in: ["PENDING", "FAILED"] },
+      OR: [
+        { enrichmentStatus: { in: ["PENDING", "FAILED"] } },
+        {
+          enrichmentStatus: "GENERATING",
+          updatedAt: {
+            lt: new Date(Date.now() - ENRICHMENT_STALE_MS),
+          },
+        },
+      ],
     },
     data: {
       enrichmentStatus: "GENERATING",

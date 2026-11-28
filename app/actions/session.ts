@@ -13,7 +13,10 @@ import {
   type DifficultyFeedback,
 } from "@/lib/plan/plan-structure";
 import { rebuildLearnerContext } from "@/lib/plan/learner-context";
-import { enrichPlanTaskDirect } from "@/lib/tasks/enrich-plan-task";
+import {
+  enrichPlanTaskDirect,
+  ENRICHMENT_STALE_MS,
+} from "@/lib/tasks/enrich-plan-task";
 import {
   ensureTaskStepProgress,
   parseStepQuizProgress,
@@ -273,7 +276,10 @@ export async function enrichTaskNowAction(input: {
   try {
     const result = await enrichPlanTaskDirect(planTask.id);
 
-    if (planTask.triggerRunId) {
+    // Só cancela o run agendado quando o enriquecimento direto realmente
+    // executou; se foi `skipped`, o worker ainda está gerando e cancelá-lo
+    // deixaria a task presa em GENERATING para sempre.
+    if (!result.skipped && planTask.triggerRunId) {
       await runs.cancel(planTask.triggerRunId).catch(() => null);
       await prisma.planTask.update({
         where: { id: planTask.id },
@@ -354,11 +360,29 @@ export async function getTaskEnrichmentStatusAction(input: {
     select: {
       id: true,
       enrichmentStatus: true,
+      updatedAt: true,
     },
   });
 
   if (!statusRow) {
     return { success: false, error: "Sessão não encontrada no plano" };
+  }
+
+  // Recupera geração órfã (worker cancelado/expirado antes de marcar FAILED):
+  // vira FAILED para o cliente exibir a opção de tentar novamente.
+  if (
+    statusRow.enrichmentStatus === "GENERATING" &&
+    Date.now() - statusRow.updatedAt.getTime() > ENRICHMENT_STALE_MS
+  ) {
+    await prisma.planTask.updateMany({
+      where: { id: statusRow.id, enrichmentStatus: "GENERATING" },
+      data: { enrichmentStatus: "FAILED" },
+    });
+    return {
+      success: true,
+      enrichmentStatus: "FAILED",
+      error: "A preparação da sessão expirou. Tente novamente.",
+    };
   }
 
   if (statusRow.enrichmentStatus !== "READY") {
