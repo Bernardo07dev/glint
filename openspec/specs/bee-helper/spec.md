@@ -22,7 +22,7 @@ Ao abrir `openWidget === "bee"`, `BeeHelperPanel` (`app/(platform)/planos/[planI
 
 #### Scenario: Zero-State com atalhos contextuais e textarea auto-expansível
 - **WHEN** `messages` está vazio
-- **THEN** o painel exibe a `MascotBee` (`curious`), chamada em `Fraunces` e atalhos rápidos específicos da `toolRef` ativa (`video`, `concept_explainer` ou `active_recall_quiz`), além de um `<textarea rows={1}>` leve na base que cresce para cima até `max-h-28` antes de criar scroll interno e envia com `Enter`.
+- **THEN** o painel exibe a `MascotBee` (`curious`), chamada em `Fraunces` e atalhos rápidos específicos da `toolRef` ativa (`video`, `concept_explainer`, `interactive_lab` ou `active_recall_quiz`), além de um `<textarea rows={1}>` leve na base que cresce para cima até `max-h-28` antes de criar scroll interno e envia com `Enter`.
 
 ### Requirement: Streaming Multi-Step com Consciência em 3 Níveis e Busca Web (`POST /api/plan/[planId]/tasks/[taskId]/bee`)
 O Route Handler `POST /api/plan/[planId]/tasks/[taskId]/bee` (`app/api/plan/[planId]/tasks/[taskId]/bee/route.ts`) SHALL autenticar o usuário via `getSessionUser()`, carregar `PlanTask`, `LearningPlan` e `User` no Prisma e executar `streamText` com `models.lowCost` (`anthropic/claude-haiku-5.5`), `stopWhen: stepCountIs(3)` e a tool `web_search` (`searchWebWithFirecrawlV2` em `lib/infra/firecrawl.ts`), transmitindo eventos NDJSON (`status`, `sources`, `text-delta`, `error`).
