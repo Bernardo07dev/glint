@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   ArrowRightFromSquare,
@@ -8,9 +8,12 @@ import {
   ChevronRight,
   CircleCheck,
   Sparkles,
+  TrashBin,
+  Xmark,
 } from "@gravity-ui/icons";
 import { logoutAction } from "@/app/actions/auth";
 import {
+  deleteAccountAction,
   updateProfileAction,
   type UpdateProfileState,
 } from "@/app/actions/account";
@@ -67,6 +70,25 @@ export function ContaClient({ user, routines }: ContaClientProps) {
     updateProfileAction,
     INITIAL_STATE,
   );
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleting, startDeleteTransition] = useTransition();
+
+  const handleCloseDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteError(null);
+    setConfirmDeleteOpen(false);
+  };
+
+  const handleConfirmDeleteAccount = () => {
+    setDeleteError(null);
+    startDeleteTransition(async () => {
+      const res = await deleteAccountAction();
+      if (res && !res.success) {
+        setDeleteError(res.error ?? "Não foi possível excluir sua conta agora.");
+      }
+    });
+  };
 
   const initials = getInitials(user.name);
   const expiresLabel = user.planExpiresAt
@@ -76,7 +98,7 @@ export function ContaClient({ user, routines }: ContaClientProps) {
     : null;
 
   return (
-    <div className="max-w-[720px] mx-auto px-4 sm:px-6 pt-6 sm:pt-10 space-y-7">
+    <div className="max-w-[720px] mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-12 space-y-7">
       <h1 className="font-display text-xl sm:text-2xl font-medium text-[#2D3142]">
         Conta
       </h1>
@@ -252,21 +274,117 @@ export function ContaClient({ user, routines }: ContaClientProps) {
       {/* 4. Sessão */}
       <section className="space-y-2">
         <h2 className="px-1 text-[1rem] font-medium text-[#2D3142]">Sessão</h2>
-        <div className="rounded-2xl bg-white border border-[#2D3142]/8 px-5 py-3 sm:px-6 flex items-center justify-between gap-4">
-          <span className="text-[13px] text-[#646B82]">
-            Encerrar sua sessão neste dispositivo
-          </span>
-          <form action={logoutAction}>
+        <div className="divide-y divide-[#2D3142]/6 rounded-2xl bg-white border border-[#2D3142]/8 overflow-hidden">
+          <div className="px-5 py-3 sm:px-6 flex items-center justify-between gap-4">
+            <span className="text-[13px] text-[#646B82]">
+              Encerrar sua sessão neste dispositivo
+            </span>
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#646B82] hover:text-[#2D3142] transition-colors cursor-pointer"
+              >
+                <ArrowRightFromSquare className="size-3.5" />
+                <span>Sair da conta</span>
+              </button>
+            </form>
+          </div>
+
+          <div className="px-5 py-3 sm:px-6 flex items-center justify-between gap-4">
+            <span className="text-[13px] text-[#646B82]">
+              Excluir permanentemente sua conta e todos os planos
+            </span>
             <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#646B82] hover:text-[#2D3142] transition-colors cursor-pointer"
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDeleteOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-red-600 hover:text-red-700 transition-colors cursor-pointer shrink-0"
             >
-              <ArrowRightFromSquare className="size-3.5" />
-              <span>Sair da conta</span>
+              <TrashBin className="size-3.5" />
+              <span>Excluir conta</span>
             </button>
-          </form>
+          </div>
         </div>
       </section>
+
+      {confirmDeleteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2D3142]/40 backdrop-blur-[2px] p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-account-title"
+          onClick={handleCloseDeleteModal}
+        >
+          <div
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#FFFDF8] p-6 sm:p-7 space-y-6 border border-[#F3EFE6]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="size-9 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+                  <TrashBin className="size-4" />
+                </span>
+                <h2
+                  id="delete-account-title"
+                  className="font-display text-lg font-medium text-[#2D3142]"
+                >
+                  Excluir conta?
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCloseDeleteModal}
+                disabled={isDeleting}
+                aria-label="Fechar"
+                className="rounded-xl p-1.5 text-[#646B82] hover:text-[#2D3142] hover:bg-[#F3EFE6] cursor-pointer disabled:opacity-60"
+              >
+                <Xmark className="size-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-[13px] text-[#646B82] leading-[1.65]">
+              <p>
+                Tem certeza que deseja excluir a conta{" "}
+                <strong className="font-semibold text-[#2D3142]">
+                  {user.email}
+                </strong>
+                ?
+              </p>
+              <p className="rounded-2xl bg-[#F3EFE6] px-4 py-3 text-[#2D3142] leading-[1.6]">
+                Todos os seus planos, sessões agendadas, progresso e histórico
+                serão removidos permanentemente. Esta ação não pode ser
+                desfeita.
+              </p>
+            </div>
+
+            {deleteError && (
+              <p className="text-xs text-red-600">{deleteError}</p>
+            )}
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleCloseDeleteModal}
+                disabled={isDeleting}
+                className="rounded-2xl px-4 py-2.5 text-[13px] font-medium text-[#646B82] hover:bg-[#F3EFE6] cursor-pointer disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteAccount}
+                disabled={isDeleting}
+                className="rounded-2xl bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isDeleting ? "Excluindo..." : "Excluir conta"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

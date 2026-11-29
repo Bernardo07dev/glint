@@ -1,6 +1,8 @@
 # New Interactive Lab (`interactive_lab`)
 
-> Documento de brainstorm/design. Nada aqui está implementado ainda. Status: **em discussão**.
+> Documento de brainstorm/design. Status: **em validação** (agente + renderer + página `/preview-ai` para aprovação; ainda **não** integrado ao pipeline de sessões).
+>
+> **Regra de encerramento (fazer só no final, não agora):** quando o `interactive_lab` for aprovado e integrado, este conteúdo DEVE ser migrado para o **OpenSpec** (`openspec/changes/<nome-da-change>/` com proposal, design, specs e tasks, e depois `openspec/specs/` ao arquivar) e **este arquivo `steering/NEW_INTERACTIVE_LAB.md` DEVE ser apagado**, para não existirem duas fontes da verdade.
 
 ## 1. Ideia
 
@@ -68,6 +70,64 @@ StepStage --> <InteractiveLab /> (iframe sandbox)
 
 Ordem pedagógica sugerida: `video -> concept_explainer -> interactive_lab -> active_recall_quiz` (o lab entra como `consume`, reforçando visualmente o conceito antes da fixação).
 
+## 4.1. Onde fica o agente e o workflow dele
+
+**Arquivos:**
+
+| Arquivo | Papel |
+|---------|-------|
+| `lib/interactive-lab/kit.ts` | Glint Canvas Kit: tokens (`LAB_PALETTE`), hex permitidos, CSS injetado no iframe (`LAB_KIT_CSS`) e documentação das classes para o prompt (`LAB_KIT_REFERENCE`). |
+| `lib/interactive-lab/prompts.ts` | System prompt do agente (com exemplo few-shot), builder do prompt do usuário (com os problemas da tentativa anterior) e instruções/estado do Jev. |
+| `lib/interactive-lab/lint.ts` | Lint determinístico do HTML gerado (seção 7). Função pura, retorna a lista de problemas em pt-BR. |
+| `lib/interactive-lab/document.ts` | Monta o `srcdoc` do iframe: CSP + fontes + `LAB_KIT_CSS` + fragmento + script de auto-altura da moldura. |
+| `lib/step-agents/interactive-lab-agent.ts` | O agente: `runInteractiveLabAgent()`. Mora junto dos outros step agents porque vai virar a tool `interactive_lab` do pipeline JIT. |
+| `app/(platform)/planos/[planId]/tasks/components/tools/interactive-lab.tsx` | Componente `<InteractiveLab />` que renderiza o iframe sandbox (reaproveitado pela sessão e pela página de preview). |
+
+**Workflow do `runInteractiveLabAgent()` (máximo de 2 tentativas):**
+
+```
+entrada: goal (+ sessionTitle, refinedGoal, learnerProfile opcionais), modelo (default: lowCost)
+   |
+   v
++--> [tentativa N] generateText + Output.object({ title, summary, html })
+|        system = INTERACTIVE_LAB_SYSTEM_PROMPT
+|        prompt = buildInteractiveLabPrompt(..., previousIssues)
+|        |
+|        v
+|    lintLabHtml(html)  -- determinístico, barato, roda antes do Jev
+|        |
+|        +-- reprovou --> previousIssues = erros do lint ------------------+
+|        |                                                                  |
+|        v                                                                  |
+|    checkWithJev(state = goal + title + summary + html,                   |
+|                 instructions = INTERACTIVE_LAB_JEV_INSTRUCTIONS,          |
+|                 threshold = 0.7)                                          |
+|        |                                                                  |
+|        +-- aprovou --> RETORNA o lab (jevApproved = true)                 |
+|        |                                                                  |
+|        +-- reprovou --> guarda como "melhor candidato que passou no lint" |
+|                         previousIssues = feedback do Jev -----------------+
+|                                                                           |
++------------------------- se N < 2, nova tentativa <-----------------------+
+
+fim das tentativas:
+  - existe candidato que passou no lint? -> retorna ele (jevApproved = false, sinalizado no relatório)
+  - nenhum passou no lint?               -> lança InteractiveLabGenerationError
+                                            (no pipeline: o step é removido e a sessão segue sem ele)
+```
+
+Por que o lint vem antes do Jev: é de graça e pega o que é inegociável (segurança e brand). O Jev só é chamado para julgar o que não dá para checar com regra (se o visual realmente ensina e se é específico do tema).
+
+O agente devolve, além do lab, um **relatório** por tentativa (modelo, tempo em ms, tamanho do HTML, erros do lint, confiança do Jev), que a página `/preview-ai` exibe para a gente aprovar.
+
+## 4.2. Página `/preview-ai` (validação antes de integrar)
+
+Rota interna para testar e aprovar o componente antes de mexer no pipeline e de matar o Mermaid:
+- O usuário logado digita o que o visual deve explicar (+ título de sessão opcional) e escolhe o modelo (`lowCost` ou `architect`), o que permite fazer o bake-off da seção 8;
+- Uma Server Action (`app/actions/preview-ai.ts`) roda `runInteractiveLabAgent()`;
+- A página mostra o `<InteractiveLab />` real, o relatório das tentativas e o HTML bruto recolhível;
+- Atalhos com temas de exemplo variados (programação, finanças, biologia, idioma, música) para comparar rápido.
+
 ## 5. Contrato de dados (proposta)
 
 Em `lib/tasks/task-content.ts`:
@@ -102,7 +162,7 @@ Regras do `steering/DESIGN.md` que valem aqui: superfícies contrastando a palet
 1. **Prompt engineering:** fragmento apenas; só classes do kit + `var(--g-*)`; no máximo um `<style>` curto de layout e um `<script>` vanilla pequeno; mobile-first (320–900px); pt-BR; zero exclamação; sem inputs/formulários; acessível (`button` real, `aria-label`, contraste).
 2. **Lint determinístico no servidor** (rejeita antes de salvar):
    - `<script src>`, `<link>`, `<iframe>`, `<object>`, `<embed>`, `<form>`, `<input>`, `<textarea>`, `<select>`, `<meta>`, `<base>`, `<html>/<head>/<body>`;
-   - `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `import(`, `eval`, `new Function`;
+   - (só dentro do `<script>`, porque o texto visível pode citar esses termos ao explicá-los) `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `import(`, `eval`, `new Function`;
    - `window.parent`, `window.top`, `postMessage`, `localStorage`, `sessionStorage`, `document.cookie`;
    - `http://` / `https://` em `src`/`href`/`url()`, `@import`;
    - hex fora da paleta, `rgb()/hsl()` literais, `font-family` próprio;
