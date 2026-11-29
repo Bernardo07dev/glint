@@ -36,7 +36,7 @@ async function CriacaoPlanoSession({ params }: CriacaoPlanoPageProps) {
   }
 
   if (!userId) {
-    redirect("/login");
+    redirect("/api/auth/logout");
   }
 
   const { "plan-id": planId } = await params;

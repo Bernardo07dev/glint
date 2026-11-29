@@ -47,7 +47,7 @@ export async function createPlanAction(
   }
 
   if (!userId) {
-    redirect("/login");
+    redirect("/api/auth/logout");
   }
 
   let planId: string;

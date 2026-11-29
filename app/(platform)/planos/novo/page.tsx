@@ -27,7 +27,7 @@ async function NovoPlanoSession() {
     userName = session.name ?? null;
     userId = session.userId ?? null;
   } catch {
-    redirect("/login");
+    redirect("/api/auth/logout");
   }
 
   const [existingPlans, userRecord, planCreationHeadline] = userId

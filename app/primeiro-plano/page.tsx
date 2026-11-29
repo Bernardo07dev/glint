@@ -30,7 +30,7 @@ async function PrimeiroPlanoSession() {
   }
 
   if (!userId) {
-    redirect("/login");
+    redirect("/api/auth/logout");
   }
 
   const user = await prisma.user.findUnique({
@@ -39,7 +39,7 @@ async function PrimeiroPlanoSession() {
   });
 
   if (!user) {
-    redirect("/login");
+    redirect("/api/auth/logout");
   }
 
   const showSplash = !user.onboardingCompleted;

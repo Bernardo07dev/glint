@@ -46,9 +46,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 }
 
 export async function requireSessionUser(): Promise<SessionUser> {
+  const cookieStore = await cookies();
+  const hasSessionCookie = Boolean(cookieStore.get("glint-session")?.value);
+
   const user = await getSessionUser();
   if (!user) {
-    redirect("/login");
+    redirect(hasSessionCookie ? "/api/auth/logout" : "/login");
   }
   return user;
 }
