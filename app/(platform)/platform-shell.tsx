@@ -30,7 +30,7 @@ export function PlatformShell({ userName, children }: PlatformShellProps) {
     href === "/home" ? pathname === "/home" : pathname.startsWith(href);
 
   // Modo Workspace Imersivo (estilo LeetCode) nas sessões de estudo (/planos/[planId]/tasks/[taskId])
-  const isTaskWorkspace = /^\/planos\/[^/]+\/tasks\/[^/]+/.test(pathname);
+  const isTaskWorkspace = pathname === "/preview-ai" || /^\/planos\/[^/]+\/tasks\/[^/]+/.test(pathname);
 
   if (isTaskWorkspace) {
     return (

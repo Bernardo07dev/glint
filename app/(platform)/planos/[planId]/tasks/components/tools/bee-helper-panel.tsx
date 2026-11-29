@@ -33,6 +33,11 @@ const QUICK_PROMPTS: Record<ToolId, string[]> = {
     "Mostre um exemplo prático a mais",
     "Me ajude no entregável deste passo",
   ],
+  interactive_lab: [
+    "Explique o que este visual mostra",
+    "O que devo observar em cada etapa?",
+    "Me dê um exemplo prático disso",
+  ],
   active_recall_quiz: [
     "Me dê uma dica sem entregar a resposta",
     "Qual conceito esta questão cobra?",

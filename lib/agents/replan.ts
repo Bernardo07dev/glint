@@ -37,7 +37,7 @@ export interface ReplanPreviewTask {
   title: string;
   whyItMatters: string;
   taskType: string;
-  requiredTools: Array<"video" | "concept_explainer" | "active_recall_quiz">;
+  requiredTools: Array<"video" | "concept_explainer" | "interactive_lab" | "active_recall_quiz">;
   searchQueryUsed: string;
   scheduledDate: string;
   dayOfWeek: string;
@@ -237,7 +237,7 @@ export function reflowTasksToNewSlots(
       whyItMatters: task.whyItMatters,
       taskType: task.taskType,
       requiredTools: task.requiredTools as Array<
-        "video" | "concept_explainer" | "active_recall_quiz"
+        "video" | "concept_explainer" | "interactive_lab" | "active_recall_quiz"
       >,
       searchQueryUsed: task.searchQueryUsed,
       scheduledDate: slot.date,
@@ -287,7 +287,7 @@ const ReplanCompileOutputSchema = z.object({
         whyItMatters: z.string().min(1),
         taskType: z.string().min(1),
         requiredTools: z
-          .array(z.enum(["video", "concept_explainer", "active_recall_quiz"]))
+          .array(z.enum(["video", "concept_explainer", "interactive_lab", "active_recall_quiz"]))
           .min(1),
         searchQueryUsed: z.string().min(1),
         scheduledDate: z.string().min(10),

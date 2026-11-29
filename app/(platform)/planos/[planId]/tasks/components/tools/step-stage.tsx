@@ -3,6 +3,7 @@
 import type { StepQuizProgress } from "@/lib/tasks/step-progress";
 import { VideoToolPlayer } from "./video-tool-player";
 import { ConceptExplainer } from "./concept-explainer";
+import { InteractiveLab } from "./interactive-lab";
 import { RecallQuiz, type LiveQuizState } from "./recall-quiz";
 import type { ResolvedStep } from "./types";
 
@@ -29,6 +30,8 @@ export function StepStage({
       return <VideoToolPlayer key={resolved.step.id} video={resolved.tool} onEnded={onVideoEnded} />;
     case "concept_explainer":
       return <ConceptExplainer explainer={resolved.tool} />;
+    case "interactive_lab":
+      return <InteractiveLab key={resolved.step.id} lab={resolved.tool} />;
     case "active_recall_quiz":
       return (
         <RecallQuiz

@@ -7,6 +7,7 @@ import {
   SessionStepSchema,
   TaskContentSchema,
   type ConceptExplainerData,
+  type InteractiveLabData,
   type RecallQuizData,
   type SessionStepData,
   type TaskContent,
@@ -54,7 +55,7 @@ const WalkthroughSynthesisLlmSchema = z.object({
       }),
     )
     .min(1)
-    .max(3),
+    .max(4),
 });
 
 export interface RunQuizAndWalkthroughInput {
@@ -63,6 +64,7 @@ export interface RunQuizAndWalkthroughInput {
   resolvedTools: {
     video?: VideoToolData;
     concept_explainer?: ConceptExplainerData;
+    interactive_lab?: InteractiveLabData;
   };
 }
 
@@ -81,6 +83,7 @@ function formatMmSs(totalSeconds: number): string {
 function buildResolvedToolsContext(resolvedTools: {
   video?: VideoToolData;
   concept_explainer?: ConceptExplainerData;
+  interactive_lab?: InteractiveLabData;
 }): string {
   const parts: string[] = [];
 
@@ -99,6 +102,11 @@ function buildResolvedToolsContext(resolvedTools: {
     parts.push(
       `[TOOL: concept_explainer]\nTítulo do guia: "${c.title}"\nConteúdo Markdown (trecho):\n${c.markdown.slice(0, 7500)}`,
     );
+  }
+
+  if (resolvedTools.interactive_lab) {
+    const l = resolvedTools.interactive_lab;
+    parts.push(`[TOOL: interactive_lab]\nTítulo do visual: "${l.title}"\nO que o visual mostra: ${l.summary}`);
   }
 
   return parts.join("\n\n---\n\n");
@@ -125,7 +133,7 @@ async function generateRecallQuiz(
 Você é o criador do quiz de fixação ("active_recall_quiz") do Glint.
 Regras obrigatórias:
 1. Decida dinamicamente entre 2 e 5 perguntas conforme o tempo do step (${quizMinutes} min) e a densidade do conteúdo estudado.
-2. Cada pergunta deve testar compreensão prática e aplicação real do que foi visto no vídeo e/ou no guia concept_explainer da sessão — nunca faça perguntas genéricas fora do material.
+2. Cada pergunta deve testar compreensão prática e aplicação real do que foi visto no vídeo, no guia concept_explainer e/ou no visual interativo da sessão — nunca faça perguntas genéricas fora do material.
 3. Cada pergunta deve ter 3 ou 4 alternativas com IDs curtos ("opt_a", "opt_b", "opt_c", "opt_d"), onde TODA alternativa traz uma "explanation" clara explicando por que está certa ou errada.
 4. "correctOptionId" DEVE corresponder exatamente a um dos "id" dentro de "options" daquela pergunta.
 5. "explanation" no nível da pergunta é a síntese do mentor exibida após o aluno responder.
@@ -192,6 +200,7 @@ export async function runQuizAndWalkthroughAgent({
     ...(resolvedTools.concept_explainer
       ? { concept_explainer: resolvedTools.concept_explainer }
       : {}),
+    ...(resolvedTools.interactive_lab ? { interactive_lab: resolvedTools.interactive_lab } : {}),
     ...(activeRecallQuiz ? { active_recall_quiz: activeRecallQuiz } : {}),
   };
 
@@ -224,6 +233,7 @@ Regras obrigatórias:
 2. Ancore o "walkthrough" nos materiais REAIS já resolvidos:
    - Se a tool for "video": cite explicitamente os timestamps reais (ex.: "Inicie em 01:15...", "Em 04:00 repare em...") e os keyMoments.
    - Se a tool for "concept_explainer": cite seções, diagramas Mermaid ou tabelas comparativas reais do guia e oriente como aplicar na prática.
+   - Se a tool for "interactive_lab": oriente o aluno a explorar o visual etapa por etapa (avançar, tocar nos pontos da cena) e diga o que observar, sem inventar elementos que não estejam no resumo do visual.
    - Se a tool for "active_recall_quiz": oriente o aluno a responder às ${activeRecallQuiz?.questions.length ?? "várias"} perguntas sem consultar o material e revisar as justificativas.
 3. "deliverable" deve ser um resultado verificável em 1 frase curta.
 4. Zero pontos de exclamação.`,

@@ -23,7 +23,7 @@ export interface PreviewLabState {
 const MIN_GOAL_CHARS = 5;
 const MAX_GOAL_CHARS = 400;
 const MAX_SESSION_TITLE_CHARS = 120;
-const MODEL_KEYS: ReadonlySet<string> = new Set(["lowCost", "architect"]);
+const MODEL_KEYS: ReadonlySet<string> = new Set(["lowCost", "fast"]);
 
 export async function generatePreviewLabAction(
   _prev: PreviewLabState,
@@ -36,10 +36,10 @@ export async function generatePreviewLabAction(
 
   const goal = String(formData.get("goal") ?? "").trim();
   const sessionTitle = String(formData.get("sessionTitle") ?? "").trim();
-  const modelRaw = String(formData.get("model") ?? "lowCost");
+  const modelRaw = String(formData.get("model") ?? "fast");
   const model: InteractiveLabModelKey = MODEL_KEYS.has(modelRaw)
     ? (modelRaw as InteractiveLabModelKey)
-    : "lowCost";
+    : "fast";
 
   const base: PreviewLabState = {
     status: "idle",

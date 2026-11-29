@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { CircleCheck, CircleXmark } from "@gravity-ui/icons";
+import Link from "next/link";
+import { ArrowLeft, CircleXmark, Flask } from "@gravity-ui/icons";
 import { BeeLoader } from "@/app/components/bee-loader";
 import {
   generatePreviewLabAction,
@@ -22,7 +23,7 @@ const EXAMPLE_GOALS = [
 
 const MODEL_OPTIONS = [
   { value: "lowCost", label: "Low cost (Haiku)" },
-  { value: "architect", label: "Architect (Gemini)" },
+  { value: "fast", label: "Fast (Terra)" },
 ] as const;
 
 function AttemptsTable({ attempts }: { attempts: InteractiveLabAttemptReport[] }) {
@@ -34,7 +35,6 @@ function AttemptsTable({ attempts }: { attempts: InteractiveLabAttemptReport[] }
             <th className="px-3 py-2 font-semibold">Tentativa</th>
             <th className="px-3 py-2 font-semibold">Tempo</th>
             <th className="px-3 py-2 font-semibold">HTML</th>
-            <th className="px-3 py-2 font-semibold">Confiança do Jev</th>
             <th className="px-3 py-2 font-semibold">Problemas do lint</th>
           </tr>
         </thead>
@@ -55,11 +55,6 @@ function AttemptsTable({ attempts }: { attempts: InteractiveLabAttemptReport[] }
                 {attempt.htmlChars > 0
                   ? `${attempt.htmlChars.toLocaleString("pt-BR")} chars`
                   : "—"}
-              </td>
-              <td className="px-3 py-2 tabular-nums">
-                {attempt.jevConfidence === null
-                  ? "—"
-                  : `${attempt.jevConfidence.toFixed(2)} ${attempt.jevApproved ? "(aprovado)" : "(reprovado)"}`}
               </td>
               <td className="px-3 py-2">
                 {attempt.error ? (
@@ -89,24 +84,38 @@ export function PreviewAiClient() {
   );
 
   return (
-    <div className="mx-auto max-w-[860px] space-y-8 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-      <header className="space-y-1.5">
-        <h1 className="font-display text-xl font-medium text-[#2D3142] sm:text-2xl">
-          Preview AI
-        </h1>
-        <p className="max-w-[72ch] text-sm text-[#646B82]">
-          Área interna para testar o visual explicativo da tool{" "}
-          <code className="rounded bg-[#F3EFE6] px-1.5 py-0.5 text-[13px]">
-            interactive_lab
-          </code>{" "}
-          gerado pela IA antes de integrar ao pipeline de sessões.
-        </p>
+    <div className="flex min-h-dvh flex-col bg-[#F3EFE6]/60 text-[#2D3142] lg:h-dvh lg:overflow-hidden">
+      <header className="flex h-14 shrink-0 items-center gap-4 border-b border-[#2D3142]/8 bg-[#FFFDF8] px-4 sm:px-6">
+        <Link
+          href="/home"
+          className="flex size-8 items-center justify-center rounded-lg text-[#646B82] transition-colors hover:bg-[#F3EFE6] cursor-pointer"
+          aria-label="Voltar para o início"
+        >
+          <ArrowLeft className="size-4" />
+        </Link>
+        <h1 className="font-display text-base font-medium">Preview AI</h1>
+        <span className="ml-auto rounded-full bg-[#E8F0FE] px-3 py-1 text-xs font-medium text-[#3E6FD6]">
+          Interactive lab
+        </span>
       </header>
 
+      <div className="grid flex-1 gap-3 p-3 lg:min-h-0 lg:grid-cols-[minmax(300px,35%)_minmax(0,1fr)] lg:px-4">
+      <aside aria-label="Configurações e resumo" className="min-w-0 overflow-y-auto rounded-2xl border border-[#2D3142]/8 bg-white">
+        <div className="sticky top-0 z-10 border-b border-[#2D3142]/6 bg-white px-4 py-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F0FE] px-3 py-1 text-xs font-medium text-[#3E6FD6]">
+            <Flask className="size-3.5" />
+            Resumo & configuração
+          </span>
+        </div>
       <form
         action={formAction}
-        className="space-y-5 rounded-2xl border border-[#2D3142]/10 bg-white p-5 sm:p-6"
+        className="space-y-5 p-5"
       >
+        <div className="space-y-2">
+          <span className="rounded-md bg-[#F3EFE6] px-2 py-1 text-[11px] font-medium text-[#646B82]">Consumo</span>
+          <h2 className="font-display text-lg font-medium leading-snug">Explore um conceito por dentro</h2>
+          <p className="text-xs leading-relaxed text-[#646B82]">Gere um visual e veja como ele aparece no espaço de conteúdo de uma sessão.</p>
+        </div>
         <div className="space-y-2">
           <label
             htmlFor="goal"
@@ -181,7 +190,7 @@ export function PreviewAiClient() {
                   name="model"
                   value={option.value}
                   defaultChecked={
-                    (state.model ?? "lowCost") === option.value
+                    (state.model ?? "fast") === option.value
                   }
                   className="sr-only"
                 />
@@ -199,12 +208,38 @@ export function PreviewAiClient() {
           {isPending ? "Gerando…" : "Gerar visual"}
         </button>
       </form>
+        <section className="mx-5 mb-5 space-y-2 rounded-xl border border-[#FF9B85]/25 bg-[#FFF0E5]/50 p-4">
+          <h2 className="text-xs font-semibold">Guia de estilo aplicado</h2>
+          <p className="text-xs leading-relaxed text-[#646B82]">Glint Canvas Kit: paleta Aquarela Viva, títulos em Fraunces, textos em Plus Jakarta Sans e componentes para diagramas, fluxos e controles. O mesmo kit orienta o prompt e estiliza o visual gerado.</p>
+        </section>
+        {state.status === "success" && state.result && (
+          <section className="mx-5 mb-5 space-y-2 rounded-xl border border-[#2D3142]/8 bg-[#FFFDF8] p-4">
+            <h2 className="text-xs font-semibold">Objetivo deste passo</h2>
+            <p className="text-xs leading-relaxed text-[#646B82]">{state.result.lab.summary}</p>
+          </section>
+        )}
+      </aside>
 
+      <section aria-label="Palco do conteúdo" className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#2D3142]/8 bg-white">
+        <header className="flex shrink-0 items-center gap-2.5 border-b border-[#2D3142]/6 px-4 py-3">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#F3EFE6] text-[#646B82]"><Flask className="size-3.5" /></span>
+          <h2 className="truncate font-display text-sm font-medium">{state.status === "success" && state.result ? state.result.lab.title : "Visual explicativo"}</h2>
+        </header>
+        <div className="flex-1 overflow-y-auto p-5 sm:p-8">
+      {!isPending && state.status === "idle" && (
+        <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 text-center lg:h-full">
+          <span className="flex size-14 items-center justify-center rounded-2xl bg-[#E8F0FE] text-[#5B8DEF]"><Flask className="size-6" /></span>
+          <div className="max-w-[42ch] space-y-2">
+            <h3 className="font-display text-xl font-medium">Um espaço para enxergar a ideia</h3>
+            <p className="text-[13px] leading-relaxed text-[#646B82]">Escolha o que você quer explicar no painel de configuração e gere o visual. Ele aparecerá aqui, no mesmo layout das suas sessões.</p>
+          </div>
+        </div>
+      )}
       {isPending && (
         <div className="flex justify-center rounded-2xl border border-[#2D3142]/10 bg-[#FFFDF8] py-8">
           <BeeLoader
             label="Desenhando o visual"
-            sublabel="A IA está compondo o HTML, passando pelo lint e pelo Jev Judge"
+            sublabel="A IA está compondo o HTML e passando pelo lint"
           />
         </div>
       )}
@@ -225,10 +260,10 @@ export function PreviewAiClient() {
         <div className="space-y-5">
           <InteractiveLab lab={state.result.lab} />
 
-          <section className="space-y-3 rounded-2xl border border-[#2D3142]/10 bg-[#F3EFE6] p-5">
-            <h2 className="font-display text-base font-medium text-[#2D3142]">
+          <details className="space-y-3 rounded-2xl border border-[#2D3142]/10 bg-[#F3EFE6] p-5">
+            <summary className="cursor-pointer text-sm font-semibold text-[#2D3142]">
               Relatório da geração
-            </h2>
+            </summary>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-[#2D3142]">
               <span className="tabular-nums">
                 Tempo total:{" "}
@@ -237,22 +272,9 @@ export function PreviewAiClient() {
               <span>
                 Modelo: <strong>{state.result.attempts.at(-1)?.model}</strong>
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                {state.result.jevApproved ? (
-                  <>
-                    <CircleCheck className="size-4 text-[#2B6E47]" />
-                    Jev aprovou
-                  </>
-                ) : (
-                  <>
-                    <CircleXmark className="size-4 text-[#C85A54]" />
-                    Jev não aprovou
-                  </>
-                )}
-              </span>
             </div>
             <AttemptsTable attempts={state.result.attempts} />
-          </section>
+          </details>
 
           <details className="group rounded-2xl border border-[#2D3142]/10 bg-white">
             <summary className="cursor-pointer px-5 py-3.5 text-sm font-semibold text-[#2D3142]">
@@ -264,6 +286,9 @@ export function PreviewAiClient() {
           </details>
         </div>
       )}
+        </div>
+      </section>
+      </div>
     </div>
   );
 }

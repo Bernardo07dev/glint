@@ -1,11 +1,9 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { checkWithJev, models } from "@/lib/infra/llm";
+import { models } from "@/lib/infra/llm";
 import { lintLabHtml } from "@/lib/interactive-lab/lint";
 import {
-  buildInteractiveLabJevState,
   buildInteractiveLabPrompt,
-  INTERACTIVE_LAB_JEV_INSTRUCTIONS,
   INTERACTIVE_LAB_SYSTEM_PROMPT,
   type InteractiveLabPromptInput,
 } from "@/lib/interactive-lab/prompts";
@@ -14,7 +12,7 @@ import {
   type InteractiveLabData,
 } from "@/lib/interactive-lab/schema";
 
-export type InteractiveLabModelKey = "lowCost" | "architect";
+export type InteractiveLabModelKey = "lowCost" | "fast";
 
 export interface RunInteractiveLabInput
   extends Omit<InteractiveLabPromptInput, "previousIssues"> {
@@ -28,14 +26,11 @@ export interface InteractiveLabAttemptReport {
   durationMs: number;
   htmlChars: number;
   lintIssues: string[];
-  jevConfidence: number | null;
-  jevApproved: boolean | null;
   error?: string;
 }
 
 export interface RunInteractiveLabResult {
   lab: InteractiveLabData;
-  jevApproved: boolean;
   attempts: InteractiveLabAttemptReport[];
 }
 
@@ -55,35 +50,26 @@ const InteractiveLabLlmSchema = z.object({
   html: z.string().min(1),
 });
 
-const JEV_THRESHOLD = 0.7;
-
 function stripHtmlFence(html: string): string {
   const trimmed = html.trim();
   const fenced = trimmed.match(/^```(?:html)?\s*\n([\s\S]*?)\n?```$/i);
   return (fenced ? fenced[1] : trimmed).trim();
 }
 
-interface LintPassingCandidate {
-  lab: InteractiveLabData;
-  confidence: number | null;
-}
-
 /**
- * Agente visual da tool `interactive_lab`: gera o fragmento HTML, valida com o
- * lint determinístico e só então submete ao Jev Judge (threshold 0.7). Se o Jev
- * reprovar todas as tentativas, retorna o melhor candidato que passou no lint
- * sinalizado com `jevApproved: false`. Se nenhum passou no lint, lança
+ * Agente visual da tool `interactive_lab`: gera o fragmento HTML e valida com o
+ * lint determinístico (tamanho, estilo do kit e segurança). Se o lint reprovar,
+ * tenta de novo com os problemas no prompt. Se nenhuma tentativa passar, lança
  * `InteractiveLabGenerationError`.
  */
 export async function runInteractiveLabAgent(
   input: RunInteractiveLabInput,
 ): Promise<RunInteractiveLabResult> {
-  const modelKey: InteractiveLabModelKey = input.model ?? "lowCost";
+  const modelKey: InteractiveLabModelKey = input.model ?? "fast";
   const maxAttempts = input.maxAttempts ?? 2;
   const attempts: InteractiveLabAttemptReport[] = [];
 
   let previousIssues: string[] | undefined;
-  let bestCandidate: LintPassingCandidate | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const startedAt = Date.now();
@@ -93,8 +79,6 @@ export async function runInteractiveLabAgent(
       durationMs: 0,
       htmlChars: 0,
       lintIssues: [],
-      jevConfidence: null,
-      jevApproved: null,
     };
 
     let raw: z.infer<typeof InteractiveLabLlmSchema>;
@@ -123,61 +107,14 @@ export async function runInteractiveLabAgent(
     }
 
     report.htmlChars = raw.html.length;
-
-    const lintIssues = lintLabHtml(raw.html);
-    if (lintIssues.length > 0) {
-      report.durationMs = Date.now() - startedAt;
-      report.lintIssues = lintIssues;
-      attempts.push(report);
-      previousIssues = lintIssues;
-      continue;
-    }
-
-    const lab = InteractiveLabSchema.parse(raw);
-
-    let jevApproved = false;
-    let jevConfidence: number | null = null;
-    try {
-      const jev = await checkWithJev({
-        state: buildInteractiveLabJevState({
-          goal: input.goal,
-          title: lab.title,
-          summary: lab.summary,
-          html: lab.html,
-        }),
-        instructions: INTERACTIVE_LAB_JEV_INSTRUCTIONS,
-        threshold: JEV_THRESHOLD,
-      });
-      jevApproved = jev.approved;
-      jevConfidence = jev.confidence;
-    } catch {
-      jevApproved = false;
-      jevConfidence = null;
-    }
-
+    report.lintIssues = lintLabHtml(raw.html);
     report.durationMs = Date.now() - startedAt;
-    report.jevConfidence = jevConfidence;
-    report.jevApproved = jevApproved;
     attempts.push(report);
 
-    if (jevApproved) {
-      return { lab, jevApproved: true, attempts };
+    if (report.lintIssues.length === 0) {
+      return { lab: InteractiveLabSchema.parse(raw), attempts };
     }
-
-    if (
-      !bestCandidate ||
-      (jevConfidence ?? -1) > (bestCandidate.confidence ?? -1)
-    ) {
-      bestCandidate = { lab, confidence: jevConfidence };
-    }
-
-    previousIssues = [
-      `O Jev Judge reprovou o visual (confiança ${(jevConfidence ?? 0).toFixed(2)}). Reforce: explicação específica do tema com termos reais, um único foco visual claro, nenhum pedido de resposta ao aluno e uso estrito das classes g- e das variáveis --g-*.`,
-    ];
-  }
-
-  if (bestCandidate) {
-    return { lab: bestCandidate.lab, jevApproved: false, attempts };
+    previousIssues = report.lintIssues;
   }
 
   throw new InteractiveLabGenerationError(

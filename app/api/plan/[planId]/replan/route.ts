@@ -87,7 +87,7 @@ const ApplyRequestSchema = z.object({
         whyItMatters: z.string().min(1),
         taskType: z.string().min(1),
         requiredTools: z.array(
-          z.enum(["video", "concept_explainer", "active_recall_quiz"]),
+          z.enum(["video", "concept_explainer", "interactive_lab", "active_recall_quiz"]),
         ),
         searchQueryUsed: z.string(),
         scheduledDate: z.string().min(10),

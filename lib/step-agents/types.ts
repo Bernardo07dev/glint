@@ -3,6 +3,7 @@ import type { ExecutableMeta } from "@/lib/agents/types";
 import {
   ToolIdSchema,
   type ConceptExplainerData,
+  type InteractiveLabData,
   type RecallQuizData,
   type SessionStepData,
   type TaskContent,
@@ -21,7 +22,7 @@ export const StepBlueprintItemSchema = z.object({
 
 export const StepsPlanSchema = z.object({
   adaptationNote: z.string().nullable(),
-  steps: z.array(StepBlueprintItemSchema).min(1).max(3),
+  steps: z.array(StepBlueprintItemSchema).min(1).max(4),
 });
 
 export type StepBlueprintItem = z.infer<typeof StepBlueprintItemSchema>;
@@ -76,11 +77,13 @@ export interface StepAgentTaskContext {
 export interface ResolvedStepTools {
   video?: VideoToolData;
   concept_explainer?: ConceptExplainerData;
+  interactive_lab?: InteractiveLabData;
   active_recall_quiz?: RecallQuizData;
 }
 
 export type {
   ConceptExplainerData,
+  InteractiveLabData,
   RecallQuizData,
   SessionStepData,
   TaskContent,

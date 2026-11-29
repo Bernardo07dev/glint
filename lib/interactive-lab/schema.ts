@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { LAB_MAX_HTML_CHARS } from "./prompts";
+
+export const LAB_MAX_HTML_CHARS = 30_000;
 
 export const InteractiveLabSchema = z.object({
   title: z.string().min(1),

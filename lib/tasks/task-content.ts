@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { InteractiveLabSchema, type InteractiveLabData } from "@/lib/interactive-lab/schema";
 
 // Contrato de `PlanTask.content` (steering/TaskCreation.md — seções 3 e 8).
 // Fonte única: o worker valida a saída com estes schemas antes de salvar,
 // e a página da sessão faz `parseTaskContent` ao ler o JSON do banco.
 
-export const ToolIdSchema = z.enum(["video", "concept_explainer", "active_recall_quiz"]);
+export const ToolIdSchema = z.enum(["video", "concept_explainer", "interactive_lab", "active_recall_quiz"]);
 
 export const VideoKeyMomentSchema = z.object({
   timestampSeconds: z.number().nonnegative(),
@@ -80,6 +81,7 @@ export const TaskContentSchema = z
     tools: z.object({
       video: VideoToolSchema.optional(),
       concept_explainer: ConceptExplainerSchema.optional(),
+      interactive_lab: InteractiveLabSchema.optional(),
       active_recall_quiz: RecallQuizSchema.optional(),
     }),
     steps: z.array(SessionStepSchema).min(1),
@@ -115,7 +117,10 @@ export type TaskContent = z.infer<typeof TaskContentSchema>;
 export type ResolvedStep =
   | { toolRef: "video"; step: SessionStepData; tool: VideoToolData }
   | { toolRef: "concept_explainer"; step: SessionStepData; tool: ConceptExplainerData }
+  | { toolRef: "interactive_lab"; step: SessionStepData; tool: InteractiveLabData }
   | { toolRef: "active_recall_quiz"; step: SessionStepData; tool: RecallQuizData };
+
+export type { InteractiveLabData };
 
 /** Lê `PlanTask.content` (Json do Prisma) com validação. Retorna `null` se vazio ou inválido. */
 export function parseTaskContent(raw: unknown): TaskContent | null {

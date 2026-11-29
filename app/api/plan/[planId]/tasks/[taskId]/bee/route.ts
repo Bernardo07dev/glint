@@ -87,6 +87,16 @@ function buildActiveToolContext(
     ].join("\n");
   }
 
+  if (step.toolRef === "interactive_lab" && content.tools.interactive_lab) {
+    const l = content.tools.interactive_lab;
+    return [
+      `[MATERIAL DA TOOL ATIVA — VISUAL INTERATIVO]`,
+      `Título: ${l.title}`,
+      `O que o visual mostra: ${l.summary}`,
+      `Você não enxerga o desenho, só este resumo. Não invente detalhes visuais.`,
+    ].join("\n");
+  }
+
   if (step.toolRef === "active_recall_quiz" && content.tools.active_recall_quiz) {
     const q = content.tools.active_recall_quiz;
     const isConfirmed = quizState?.phase === "confirmed";

@@ -19,6 +19,7 @@ import {
   CircleQuestion,
   Compass,
   Flag,
+  Flask,
   LayoutSideContentLeft,
   ListCheck,
   Target,
@@ -32,6 +33,7 @@ import type { SessionStepData, ToolId } from "./types";
 const TOOL_META: Record<ToolId, { label: string; icon: typeof Video }> = {
   video: { label: "Vídeo guiado", icon: Video },
   concept_explainer: { label: "Guia do mentor", icon: BookOpen },
+  interactive_lab: { label: "Visual interativo", icon: Flask },
   active_recall_quiz: { label: "Quiz de fixação", icon: CircleQuestion },
 };
 

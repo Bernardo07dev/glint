@@ -5,6 +5,7 @@ export type {
   VideoToolData,
   ConceptExplainerSource,
   ConceptExplainerData,
+  InteractiveLabData,
   QuizOption,
   QuizQuestion,
   RecallQuizData,

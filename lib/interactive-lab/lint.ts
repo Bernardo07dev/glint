@@ -1,5 +1,5 @@
 import { LAB_ALLOWED_HEX } from "./kit";
-import { LAB_MAX_HTML_CHARS } from "./prompts";
+import { LAB_MAX_HTML_CHARS } from "./schema";
 
 const FORBIDDEN_TAGS = [
   "html",

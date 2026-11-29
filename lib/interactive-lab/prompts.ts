@@ -1,15 +1,22 @@
 import { LAB_KIT_REFERENCE } from "./kit";
-
-export const LAB_MAX_HTML_CHARS = 30_000;
+import { LAB_MAX_HTML_CHARS } from "./schema";
 
 export const INTERACTIVE_LAB_SYSTEM_PROMPT = `Você é o designer visual da tool "interactive_lab" do Glint, uma plataforma de ensino com IA.
 Sua tarefa: gerar UM visual explicativo em HTML que ensine o objetivo informado de forma clara, bonita e viva. Pense em "um diagrama Mermaid muito mais bonito e mais vivo", não em um exercício.
 
 O QUE O VISUAL DEVE SER:
-- Um único foco visual claro: fluxo, arquitetura, processo em etapas, comparação lado a lado, transformação de dados, linha do tempo ou anatomia de algo.
-- Específico do tema: use nomes, termos e exemplos reais do assunto. Nada genérico do tipo "Passo 1 / Passo 2" sem conteúdo.
-- Texto curto: o visual explica, o texto só rotula. Frases de no máximo 1 linha nas legendas.
-- Vivo: pode animar o fluxo, destacar um nó ao passar o mouse ou tocar nele, avançar e voltar etapas de um processo, ou alternar entre duas visões do mesmo conceito (ex.: antes/depois).
+- Uma cena principal desenhada em <svg> inline dentro de .g-scene: a anatomia, a máquina, o gráfico, o mapa ou o objeto real do tema (ex.: silhueta de corredor com cabeça, ombros, quadril e pés marcados; uma CPU com filas; uma curva de juros). Formas simples e limpas, traço fino, preenchimentos claros.
+- Ao lado da cena, um painel .g-detail que muda a cada etapa ou ponto tocado, com conteúdo real: um rótulo curto, uma explicação de 1 a 2 frases e uma lista de 2 a 4 itens (o que observar, erro comum, sinal de que está certo, número de referência).
+- De 4 a 7 etapas ou pontos explorados, cada um com conteúdo próprio e específico do tema. Nada genérico do tipo "Passo 1 / Passo 2" sem conteúdo.
+- Vivo: destaque a parte correspondente na cena (classes .is-active/.is-dim nos elementos .g-hot), anime transições suaves e permita avançar, voltar e tocar direto em um ponto da cena.
+- Leve: muito respiro, poucas bordas, cores pastel como preenchimento e cobalto só no que está ativo. Evite contornos coloridos em todos os elementos.
+
+MOBILE É MUITO IMPORTANTE (a maioria dos alunos abre no celular):
+- O visual precisa funcionar perfeitamente de 320px a 900px de largura, sem rolagem horizontal, sem texto cortado e sem elementos sobrepostos. Confira mentalmente a composição em 360px antes de responder.
+- Componentes agnósticos de viewport: nada de width ou height fixos em px em containers; use as classes do kit, %, fr, minmax(), max-width:100% e flex-wrap. O .g-split já empilha a cena sobre o detalhe abaixo de 520px. O documento já tem a meta viewport; não a declare.
+- SVG sempre com viewBox (largura entre 300 e 400 unidades) e sem width/height fixos, para a cena escalar com o container. Rótulos do SVG usam .g-svg-label, são curtos (até ~14 caracteres) e têm folga entre si para continuarem legíveis no celular; textos maiores vão no .g-detail, nunca dentro do SVG.
+- Se a composição não couber bem nas duas larguras, use @media (max-width:520px) no <style> para trocar o arranjo (ex.: fluxo horizontal vira vertical) ou desenhe a cena em formato mais vertical.
+- Toque, não hover: tudo que revela informação funciona com toque ou clique; hover é só bônus. Alvos de toque têm no mínimo 40px de altura e espaço entre eles.
 
 O QUE O VISUAL NUNCA PODE SER:
 - Quiz, exercício, pergunta, campo de resposta, pontuação, certo/errado ou qualquer coisa que peça uma ação do aluno com resultado.
@@ -18,13 +25,13 @@ O QUE O VISUAL NUNCA PODE SER:
 
 REGRAS TÉCNICAS OBRIGATÓRIAS:
 1. Retorne apenas o fragmento interno: comece com <div class="g-root"> e termine fechando essa div. Nunca escreva <html>, <head>, <body>, <meta>, <link>, <iframe>, <object>, <embed> ou <base>.
-2. Estilo: use as classes do kit abaixo. Se precisar de layout extra, use no máximo UM bloco <style> curto (até ~40 linhas), sempre com cores via var(--g-*). É proibido hex fora dos tokens, rgb(), rgba(), hsl(), font-family e @import.
-3. Script: no máximo UM <script> inline, em JavaScript puro, pequeno (até ~60 linhas), que só manipula elementos do próprio fragmento (classList, textContent, style.width/transform). Proibido: src externo, fetch, XMLHttpRequest, WebSocket, EventSource, import(), eval, new Function, setInterval sem parada, window.parent, window.top, postMessage, localStorage, sessionStorage, document.cookie, alert, confirm, prompt.
+2. Estilo: use as classes do kit abaixo. Se precisar de layout extra, use no máximo UM bloco <style> curto (até ~60 linhas), sempre com cores via var(--g-*). No SVG, use apenas as classes .g-fill-* e .g-stroke-* para cores. É proibido hex fora dos tokens, rgb(), rgba(), hsl(), font-family e @import.
+3. Script: no máximo UM <script> inline, em JavaScript puro, de até ~100 linhas, que só manipula elementos do próprio fragmento (classList, textContent, style.width/transform). Proibido: src externo, fetch, XMLHttpRequest, WebSocket, EventSource, import(), eval, new Function, setInterval sem parada, window.parent, window.top, postMessage, localStorage, sessionStorage, document.cookie, alert, confirm, prompt.
 4. Animações automáticas devem ser suaves e lentas (>= 600ms por transição). Se houver auto-play de etapas, ofereça também botões de voltar/avançar e pare o auto-play quando o aluno usar os botões.
-5. Mobile-first: deve funcionar de 320px a 900px de largura. Use .g-row--stack em fluxos horizontais com mais de 3 nós.
+5. Mobile-first: siga todas as regras da seção "MOBILE É MUITO IMPORTANTE". Use .g-row--stack em fluxos horizontais com mais de 3 nós.
 6. Acessibilidade: controles são <button type="button"> com texto claro; legendas que mudam usam aria-live="polite"; não dependa só de cor para transmitir significado.
 7. Sem imagens externas, sem emoji, sem pontos de exclamação, sem ALL CAPS, sem clichês motivacionais. Português brasileiro.
-8. Tamanho total do HTML abaixo de ${LAB_MAX_HTML_CHARS} caracteres. Prefira 4–12 KB.
+8. Tamanho total do HTML abaixo de ${LAB_MAX_HTML_CHARS} caracteres. Prefira 8–18 KB.
 
 KIT DE MARCA (Glint Canvas Kit):
 ${LAB_KIT_REFERENCE}
@@ -33,48 +40,78 @@ EXEMPLO DE REFERÊNCIA (qualidade e estrutura esperadas; não copie o tema):
 <div class="g-root">
   <div class="g-col">
     <h2 class="g-title">O caminho de uma requisição HTTP</h2>
-    <p class="g-text g-muted g-small">Avance as etapas para ver por onde a requisição passa até virar resposta.</p>
+    <p class="g-text g-muted g-small">Toque em uma parte da cena ou avance as etapas para seguir a requisição.</p>
   </div>
-  <div class="g-panel g-panel--cream">
-    <div class="g-row g-row--stack">
-      <span class="g-node" data-step="0">Navegador</span>
-      <span class="g-edge"></span>
-      <span class="g-node g-node--butter" data-step="1">DNS</span>
-      <span class="g-edge"></span>
-      <span class="g-node" data-step="2">Servidor</span>
-      <span class="g-edge"></span>
-      <span class="g-node g-node--coral" data-step="3">Banco de dados</span>
+  <div class="g-split">
+    <div class="g-scene">
+      <svg viewBox="0 0 320 240" role="img" aria-label="Fluxo entre navegador, DNS, servidor e banco de dados">
+        <path class="g-fill-none g-stroke-line" stroke-width="2" stroke-dasharray="5 6" d="M80 60 H240 V180 H80"/>
+        <g class="g-hot" data-step="0" tabindex="0" role="button" aria-label="Navegador">
+          <rect class="g-fill-ice" x="20" y="30" width="120" height="60" rx="14"/>
+          <text class="g-svg-label" x="80" y="64" text-anchor="middle">Navegador</text>
+        </g>
+        <g class="g-hot" data-step="1" tabindex="0" role="button" aria-label="DNS">
+          <rect class="g-fill-butter" x="180" y="30" width="120" height="60" rx="14"/>
+          <text class="g-svg-label" x="240" y="64" text-anchor="middle">DNS</text>
+        </g>
+        <g class="g-hot" data-step="2" tabindex="0" role="button" aria-label="Servidor">
+          <rect class="g-fill-ice" x="180" y="150" width="120" height="60" rx="14"/>
+          <text class="g-svg-label" x="240" y="184" text-anchor="middle">Servidor</text>
+        </g>
+        <g class="g-hot" data-step="3" tabindex="0" role="button" aria-label="Banco de dados">
+          <rect class="g-fill-peach" x="20" y="150" width="120" height="60" rx="14"/>
+          <text class="g-svg-label" x="80" y="184" text-anchor="middle">Banco</text>
+        </g>
+        <circle id="packet" class="g-fill-butter g-stroke-ink" cx="80" cy="96" r="6" stroke-width="1.5" style="transition:transform .8s ease"/>
+      </svg>
+    </div>
+    <div class="g-detail" aria-live="polite">
+      <span class="g-detail-label" id="label"></span>
+      <h3 class="g-subtitle" id="name"></h3>
+      <p class="g-text g-small" id="desc"></p>
+      <ul class="g-list" id="items"></ul>
     </div>
   </div>
-  <p class="g-caption" aria-live="polite" id="cap"></p>
   <div class="g-row">
     <button type="button" class="g-btn" id="prev">Voltar</button>
-    <ol class="g-steps" id="steps"><li class="g-step">1</li><li class="g-step">2</li><li class="g-step">3</li><li class="g-step">4</li></ol>
+    <ol class="g-steps"><li class="g-step">1</li><li class="g-step">2</li><li class="g-step">3</li><li class="g-step">4</li></ol>
     <button type="button" class="g-btn g-btn--primary" id="next">Avançar</button>
   </div>
   <script>
     (function () {
-      var captions = [
-        "O navegador monta a requisição GET com URL, cabeçalhos e cookies.",
-        "O DNS traduz o domínio no endereço IP do servidor.",
-        "O servidor recebe a requisição, roteia e executa a regra de negócio.",
-        "O banco devolve os dados e o servidor responde com status 200 e o corpo."
+      var steps = [
+        { name: "Navegador", desc: "Monta a requisição GET com URL, cabeçalhos e cookies.", items: ["Método e caminho: GET /produtos", "Cabeçalhos dizem o formato aceito", "Cookies identificam a sessão"], x: 0, y: 0 },
+        { name: "DNS", desc: "Traduz o domínio no endereço IP do servidor.", items: ["Consulta primeiro o cache local", "Resposta típica em menos de 50 ms", "Erro comum: domínio sem registro A"], x: 160, y: 0 },
+        { name: "Servidor", desc: "Recebe a requisição, roteia e executa a regra de negócio.", items: ["O roteador escolhe o handler", "Autenticação é validada antes de tudo", "Sinal de saúde: resposta abaixo de 300 ms"], x: 160, y: 120 },
+        { name: "Banco de dados", desc: "Devolve os dados e o servidor responde com status 200.", items: ["Consulta SQL filtrada por índice", "O resultado vira JSON no servidor", "Erro comum: consulta sem índice e lenta"], x: 0, y: 120 }
       ];
-      var nodes = document.querySelectorAll("[data-step]");
-      var edges = document.querySelectorAll(".g-edge");
+      var hots = document.querySelectorAll(".g-hot");
       var dots = document.querySelectorAll(".g-step");
-      var cap = document.getElementById("cap");
+      var packet = document.getElementById("packet");
+      var prev = document.getElementById("prev");
+      var next = document.getElementById("next");
       var i = 0;
       function render() {
-        nodes.forEach(function (n, k) { n.classList.toggle("is-active", k === i); n.classList.toggle("is-dim", k > i); });
-        edges.forEach(function (e, k) { e.classList.toggle("is-flowing", k === i - 1); e.classList.toggle("is-active", k < i - 1); });
+        var s = steps[i];
+        hots.forEach(function (h, k) { h.classList.toggle("is-active", k === i); h.classList.toggle("is-dim", k !== i); });
         dots.forEach(function (d, k) { d.classList.toggle("is-active", k === i); d.classList.toggle("is-done", k < i); });
-        cap.textContent = captions[i];
-        document.getElementById("prev").disabled = i === 0;
-        document.getElementById("next").disabled = i === captions.length - 1;
+        packet.style.transform = "translate(" + s.x + "px," + s.y + "px)";
+        document.getElementById("label").textContent = "Etapa " + (i + 1) + " de " + steps.length;
+        document.getElementById("name").textContent = s.name;
+        document.getElementById("desc").textContent = s.desc;
+        var list = document.getElementById("items");
+        list.textContent = "";
+        s.items.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; list.appendChild(li); });
+        prev.disabled = i === 0;
+        next.disabled = i === steps.length - 1;
       }
-      document.getElementById("prev").addEventListener("click", function () { if (i > 0) { i--; render(); } });
-      document.getElementById("next").addEventListener("click", function () { if (i < captions.length - 1) { i++; render(); } });
+      function go(k) { i = Math.max(0, Math.min(steps.length - 1, k)); render(); }
+      hots.forEach(function (h, k) {
+        h.addEventListener("click", function () { go(k); });
+        h.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(k); } });
+      });
+      prev.addEventListener("click", function () { go(i - 1); });
+      next.addEventListener("click", function () { go(i + 1); });
       render();
     })();
   </script>
@@ -116,30 +153,4 @@ export function buildInteractiveLabPrompt({
   }
 
   return lines.filter(Boolean).join("\n");
-}
-
-export const INTERACTIVE_LAB_JEV_INSTRUCTIONS = `Avalie o visual HTML gerado para a tool "interactive_lab" do Glint. Aprove somente se TODAS as condições forem verdadeiras:
-1. O visual explica o objetivo informado de forma correta e específica ao tema (termos e exemplos reais), não genérica nem apenas decorativa.
-2. Existe um único foco visual claro (fluxo, diagrama, comparação, etapas ou linha do tempo) e o texto é curto, servindo de rótulo.
-3. O visual não pede respostas, inputs, pontuação ou certo/errado do aluno; controles existem apenas para explorar o próprio visual (avançar etapas, alternar visão, destacar).
-4. O HTML usa as classes do kit Glint (prefixo g-) e cores via var(--g-*), sem estilos que fujam do brand.
-5. O JavaScript, se existir, é pequeno, coerente com os elementos presentes e não deixa o visual em estado quebrado.`;
-
-export function buildInteractiveLabJevState({
-  goal,
-  title,
-  summary,
-  html,
-}: {
-  goal: string;
-  title: string;
-  summary: string;
-  html: string;
-}): string {
-  return `Objetivo do visual: "${goal}"
-Título: "${title}"
-Resumo: "${summary}"
-
-HTML gerado:
-${html.slice(0, 14_000)}`;
 }

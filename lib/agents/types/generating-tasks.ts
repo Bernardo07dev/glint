@@ -13,6 +13,7 @@ export const PlanDayOfWeekSchema = z.enum([
 export const RequiredToolSchema = z.enum([
   "video",
   "concept_explainer",
+  "interactive_lab",
   "active_recall_quiz",
 ]);
 

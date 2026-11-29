@@ -14,6 +14,7 @@ import {
 const PEDAGOGICAL_TOOL_ORDER: readonly ToolId[] = [
   "video",
   "concept_explainer",
+  "interactive_lab",
   "active_recall_quiz",
 ];
 
@@ -23,6 +24,7 @@ function normalizeRequiredTools(rawTools: string[]): ToolId[] {
     if (
       tool === "video" ||
       tool === "concept_explainer" ||
+      tool === "interactive_lab" ||
       tool === "active_recall_quiz"
     ) {
       allowed.add(tool);
@@ -42,11 +44,17 @@ function allocateDefaultMinutes(
   const hasExplainer = tools.includes("concept_explainer");
   const hasQuiz = tools.includes("active_recall_quiz");
 
-  const quizMinutes = hasQuiz ? Math.min(8, Math.max(4, Math.round(total * 0.2))) : 0;
-  const remaining = Math.max(4, total - quizMinutes);
+  const hasLab = tools.includes("interactive_lab");
+  const clampShare = () => Math.min(8, Math.max(4, Math.round(total * 0.2)));
+  const quizMinutes = hasQuiz ? clampShare() : 0;
+  const labMinutes = hasLab
+    ? hasVideo || hasExplainer ? clampShare() : Math.max(4, total - quizMinutes)
+    : 0;
+  const remaining = Math.max(4, total - quizMinutes - labMinutes);
 
   return tools.map((tool) => {
     if (tool === "active_recall_quiz") return quizMinutes;
+    if (tool === "interactive_lab") return labMinutes;
     if (tool === "video") {
       if (hasExplainer) {
         return Math.max(4, Math.min(remaining - 4, context.consumeMinutes || Math.round(remaining * 0.55)));
@@ -79,7 +87,7 @@ export async function runBlueprintAgent(
   const expectedLayout = orderedTools
     .map((tool, index) => {
       const phase =
-        tool === "video"
+        tool === "video" || tool === "interactive_lab"
           ? "consume"
           : tool === "active_recall_quiz"
             ? "practice"
@@ -110,7 +118,7 @@ Regras obrigatórias:
 ${expectedLayout}
 2. Nunca repita nem omita uma tool da lista acima.
 3. A soma de "estimatedMinutes" dos steps deve fechar aproximadamente ${totalMinutes} minutos (respeitando consumeMinutes=${context.consumeMinutes} e practiceMinutes=${context.practiceMinutes}).
-4. Cada "goal" deve ser específico para o tema da sessão (servirá de entrada direta para buscar vídeo real, pesquisar documentação via Firecrawl e gerar o quiz).
+4. Cada "goal" deve ser específico para o tema da sessão (servirá de entrada direta para buscar vídeo real, pesquisar documentação via Firecrawl e gerar o quiz). Para "interactive_lab", o goal descreve o que o visual deve mostrar (partes, etapas ou comparação concreta).
 5. Preencha "adaptationNote" com uma nota curta caso haja feedback anterior relevante (ex.: "too_hard" ou "userNotes"); caso contrário, retorne null.`,
     prompt: `Objetivo macro do plano: "${context.refinedGoal}"
 Sessão #${context.order}: "${context.title}"
@@ -130,7 +138,7 @@ ${previousFeedback}`,
     const matched =
       output.steps.find((s) => s.tool === tool) ?? output.steps[index];
     const phase: "consume" | "practice" =
-      tool === "video"
+      tool === "video" || tool === "interactive_lab"
         ? "consume"
         : tool === "active_recall_quiz"
           ? "practice"

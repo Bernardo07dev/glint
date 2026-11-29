@@ -10,6 +10,7 @@ import {
   ListCheck,
   Code,
   BookOpen,
+  Flask,
 } from "@gravity-ui/icons";
 import { MascotBee } from "@/app/components/mascot-bee";
 import {
@@ -25,6 +26,7 @@ interface NextTaskHeroProps {
 const TOOL_LABELS: Record<string, { label: string; icon: typeof Video }> = {
   video: { label: "Vídeo guiado", icon: Video },
   concept_explainer: { label: "Guia do mentor", icon: BookOpen },
+  interactive_lab: { label: "Visual interativo", icon: Flask },
   active_recall_quiz: { label: "Quiz de fixação", icon: ListCheck },
   youtube_video: { label: "Vídeo guiado", icon: Video },
   practice_checklist: { label: "Checklist prática", icon: ListCheck },
