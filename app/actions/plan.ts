@@ -127,6 +127,21 @@ export async function deletePlanAction(
       console.error("Erro ao atualizar knowledgeGraph após exclusão:", contextError);
     }
 
+    after(() =>
+      refreshUserAnimationPhrases({
+        userId: user.id,
+        columns: [
+          "homeSplashReady",
+          "homeSplashStreak",
+          "homeSplashReturn",
+          "homeSplashRest",
+          "plansHub",
+        ],
+        event: "delete_plan",
+        context: `Plano ${planId} excluído.`,
+      }),
+    );
+
     revalidatePath("/planos");
     revalidatePath("/home");
 
