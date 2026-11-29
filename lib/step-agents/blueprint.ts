@@ -118,7 +118,7 @@ Regras obrigatórias:
 ${expectedLayout}
 2. Nunca repita nem omita uma tool da lista acima.
 3. A soma de "estimatedMinutes" dos steps deve fechar aproximadamente ${totalMinutes} minutos (respeitando consumeMinutes=${context.consumeMinutes} e practiceMinutes=${context.practiceMinutes}).
-4. Cada "goal" deve ser específico para o tema da sessão (servirá de entrada direta para buscar vídeo real, pesquisar documentação via Firecrawl e gerar o quiz). Para "interactive_lab", o goal descreve o que o visual deve mostrar (partes, etapas ou comparação concreta).
+4. Cada "goal" deve ser específico para o tema da sessão (servirá de entrada direta para buscar vídeo real, pesquisar documentação via Firecrawl e gerar o quiz). Para "interactive_lab", o goal deve descrever explicitamente qual relação de causa e efeito, variáveis manipuláveis, comparação A vs. B, fluxo de estados ou anatomia o visual deve permitir explorar.
 5. Preencha "adaptationNote" com uma nota curta caso haja feedback anterior relevante (ex.: "too_hard" ou "userNotes"); caso contrário, retorne null.`,
     prompt: `Objetivo macro do plano: "${context.refinedGoal}"
 Sessão #${context.order}: "${context.title}"

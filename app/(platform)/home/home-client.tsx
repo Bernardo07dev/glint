@@ -10,6 +10,7 @@ import {
 } from "@/app/components/animations";
 import type {
   ResolvedNextTask,
+  WeekStripDay,
   WeekStripWeek,
   WeeklyRhythm,
 } from "@/lib/plan/plan-structure";
@@ -28,6 +29,8 @@ interface HomeClientProps {
   nextTask: ResolvedNextTask | null;
   completedToday: boolean;
   weeks: WeekStripWeek[];
+  todayIso: string;
+  sessionsByDate: Record<string, WeekStripDay["sessions"]>;
   rhythm: WeeklyRhythm;
   splash: {
     variant: HomeSplashVariant;
@@ -41,6 +44,8 @@ export function HomeClient({
   nextTask,
   completedToday,
   weeks,
+  todayIso,
+  sessionsByDate,
   rhythm,
   splash,
 }: HomeClientProps) {
@@ -78,7 +83,11 @@ export function HomeClient({
             </div>
           )}
 
-          <WeekStrip weeks={weeks} />
+          <WeekStrip
+            weeks={weeks}
+            todayIso={todayIso}
+            sessionsByDate={sessionsByDate}
+          />
 
           <div className="space-y-3">
             <h2 className="font-display text-lg font-medium text-[#2D3142]">

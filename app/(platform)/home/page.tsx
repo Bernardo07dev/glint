@@ -56,7 +56,7 @@ async function HomeContent() {
 
   const todayIso = getTodayIsoInTimezone(user.timezone);
   const { nextTask, completedToday } = selectNextTask(activePlans, todayIso);
-  const { weeks, rhythm } = buildWeekStrip(activePlans, todayIso);
+  const { weeks, rhythm, sessionsByDate } = buildWeekStrip(activePlans, todayIso);
 
   const daysSinceLastActive = userMeta?.lastActiveAt
     ? (Date.now() - userMeta.lastActiveAt.getTime()) / (1000 * 60 * 60 * 24)
@@ -85,6 +85,8 @@ async function HomeContent() {
       nextTask={nextTask}
       completedToday={completedToday}
       weeks={weeks}
+      todayIso={todayIso}
+      sessionsByDate={sessionsByDate}
       rhythm={rhythm}
       splash={{
         variant: splashVariant,

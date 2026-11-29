@@ -444,7 +444,12 @@ function formatWeekRangeLabel(mondayIso: string, sundayIso: string): string {
 export function buildWeekStrip(
   activePlans: ActivePlanRecord[],
   todayIso: string,
-): { days: WeekStripDay[]; weeks: WeekStripWeek[]; rhythm: WeeklyRhythm } {
+): {
+  days: WeekStripDay[];
+  weeks: WeekStripWeek[];
+  rhythm: WeeklyRhythm;
+  sessionsByDate: Record<string, WeekStripDay["sessions"]>;
+} {
   const todayDt = dateFromIsoUtc(todayIso);
   const jsDay = todayDt.getUTCDay(); // 0=Sun..6=Sat
   const offsetToMonday = jsDay === 0 ? -6 : 1 - jsDay;
@@ -539,6 +544,7 @@ export function buildWeekStrip(
     days: weeks[0]?.days ?? [],
     weeks,
     rhythm: { completed, scheduled },
+    sessionsByDate: Object.fromEntries(sessionsByDate),
   };
 }
 

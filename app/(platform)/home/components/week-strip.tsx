@@ -10,9 +10,12 @@ import {
   Lock,
 } from "@gravity-ui/icons";
 import type { WeekStripDay, WeekStripWeek } from "@/lib/plan/plan-structure";
+import { MonthCalendarPopover } from "./month-calendar-popover";
 
 interface WeekStripProps {
   weeks: WeekStripWeek[];
+  todayIso: string;
+  sessionsByDate: Record<string, WeekStripDay["sessions"]>;
 }
 
 function getDefaultSelectedDate(days: WeekStripDay[]): string | null {
@@ -23,7 +26,11 @@ function getDefaultSelectedDate(days: WeekStripDay[]): string | null {
   );
 }
 
-export function WeekStrip({ weeks }: WeekStripProps) {
+export function WeekStrip({
+  weeks,
+  todayIso,
+  sessionsByDate,
+}: WeekStripProps) {
   const [weekIndex, setWeekIndex] = useState(0);
   const currentWeek = weeks[weekIndex] ?? weeks[0];
   const days = currentWeek?.days ?? [];
@@ -46,6 +53,10 @@ export function WeekStrip({ weeks }: WeekStripProps) {
           <h2 className="font-display text-base sm:text-lg font-medium text-[#2D3142] whitespace-nowrap">
             Sua semana
           </h2>
+          <MonthCalendarPopover
+            todayIso={todayIso}
+            sessionsByDate={sessionsByDate}
+          />
           {weekIndex > 0 && (
             <button
               type="button"

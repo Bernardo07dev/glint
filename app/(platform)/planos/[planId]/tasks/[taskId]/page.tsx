@@ -85,6 +85,11 @@ async function TaskSessionContent({
       durationMinutes={planTask.durationMinutes}
       initialEnrichmentStatus={planTask.enrichmentStatus}
       initialTaskStatus={planTask.status}
+      initialCompletedAt={
+        planTask.completedAt ? planTask.completedAt.toISOString() : null
+      }
+      initialDifficultyRating={planTask.difficultyRating}
+      initialUserNotes={planTask.userNotes}
       initialContent={parsedContent}
       initialCompletedSteps={planTask.completedSteps}
       initialStepProgress={initialStepProgress}

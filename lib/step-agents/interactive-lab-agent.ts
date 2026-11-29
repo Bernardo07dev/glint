@@ -14,6 +14,16 @@ import {
 
 export type InteractiveLabModelKey = "lowCost" | "fast";
 
+export const InteractiveLabDesignPlanSchema = z.object({
+  archetype: z.enum(["manipulator", "comparator", "flow", "anatomy"]),
+  visualMetaphor: z.string().min(10).max(180),
+  interactionModel: z.string().min(10).max(180),
+});
+
+export type InteractiveLabDesignPlan = z.infer<
+  typeof InteractiveLabDesignPlanSchema
+>;
+
 export interface RunInteractiveLabInput
   extends Omit<InteractiveLabPromptInput, "previousIssues"> {
   model?: InteractiveLabModelKey;
@@ -25,6 +35,7 @@ export interface InteractiveLabAttemptReport {
   model: InteractiveLabModelKey;
   durationMs: number;
   htmlChars: number;
+  designPlan?: InteractiveLabDesignPlan;
   lintIssues: string[];
   error?: string;
 }
@@ -47,6 +58,7 @@ export class InteractiveLabGenerationError extends Error {
 const InteractiveLabLlmSchema = z.object({
   title: z.string().min(1),
   summary: z.string().min(1),
+  designPlan: InteractiveLabDesignPlanSchema,
   html: z.string().min(1),
 });
 
@@ -57,10 +69,8 @@ function stripHtmlFence(html: string): string {
 }
 
 /**
- * Agente visual da tool `interactive_lab`: gera o fragmento HTML e valida com o
- * lint determinístico (tamanho, estilo do kit e segurança). Se o lint reprovar,
- * tenta de novo com os problemas no prompt. Se nenhuma tentativa passar, lança
- * `InteractiveLabGenerationError`.
+ * Agente visual da tool `interactive_lab`: planeja o arquétipo via `designPlan`,
+ * gera o fragmento HTML e valida com o lint determinístico v2.
  */
 export async function runInteractiveLabAgent(
   input: RunInteractiveLabInput,
@@ -89,19 +99,20 @@ export async function runInteractiveLabAgent(
           schema: InteractiveLabLlmSchema,
           name: "InteractiveLabVisual",
           description:
-            "Visual explicativo em HTML usando o Glint Canvas Kit.",
+            "Visual explicativo interativo em HTML usando o Glint Canvas Kit v2.",
         }),
         system: INTERACTIVE_LAB_SYSTEM_PROMPT,
         prompt: buildInteractiveLabPrompt({ ...input, previousIssues }),
       });
       raw = { ...output, html: stripHtmlFence(output.html) };
+      report.designPlan = raw.designPlan;
     } catch (error) {
       report.durationMs = Date.now() - startedAt;
       report.error =
         error instanceof Error ? error.message : "Erro desconhecido na geração";
       attempts.push(report);
       previousIssues = [
-        "A resposta anterior não veio no formato esperado (title, summary e html).",
+        "A resposta anterior não veio no formato esperado (title, summary, designPlan e html).",
       ];
       continue;
     }
@@ -112,7 +123,14 @@ export async function runInteractiveLabAgent(
     attempts.push(report);
 
     if (report.lintIssues.length === 0) {
-      return { lab: InteractiveLabSchema.parse(raw), attempts };
+      return {
+        lab: InteractiveLabSchema.parse({
+          title: raw.title,
+          summary: raw.summary,
+          html: raw.html,
+        }),
+        attempts,
+      };
     }
     previousIssues = report.lintIssues;
   }

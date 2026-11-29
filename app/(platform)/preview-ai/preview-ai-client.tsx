@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CircleXmark, Flask } from "@gravity-ui/icons";
 import { BeeLoader } from "@/app/components/bee-loader";
@@ -14,12 +14,20 @@ import { InteractiveLab } from "../planos/[planId]/tasks/components/tools/intera
 const INITIAL_STATE: PreviewLabState = { status: "idle" };
 
 const EXAMPLE_GOALS = [
-  "Como o event loop do JavaScript processa a call stack, a fila de microtasks e a fila de macrotasks",
-  "Como juros compostos fazem um aporte mensal crescer ao longo de 10 anos",
-  "Como a mitose divide uma célula em duas células idênticas",
-  "Quando usar present perfect ou simple past em inglês",
-  "Como acordes maiores e menores são formados a partir da escala",
+  "Quando usar Simple Past vs. Present Perfect em inglês, manipulando o tempo verbal e marcadores temporais (in 2022, 3 times, since 2020)",
+  "Como juros compostos fazem um aporte mensal crescer ao longo dos anos conforme taxa de juros e prazo",
+  "Como o Event Loop do JavaScript movimenta tarefas entre Call Stack, Web APIs, fila de microtasks e fila de macrotasks",
+  "Biomecânica da corrida: postura da cabeça, inclinação do tronco, estabilidade do quadril e ponto de contato da passada",
+  "Comparação entre consulta SQL com Índice B-Tree vs. Full Table Scan conforme o tamanho da tabela cresce",
 ];
+
+const VIEWPORT_OPTIONS = [
+  { value: "fluid", label: "Fluido", maxWidthClass: "w-full" },
+  { value: "desktop", label: "Desktop 820px", maxWidthClass: "mx-auto w-full max-w-[820px]" },
+  { value: "mobile", label: "Mobile 375px", maxWidthClass: "mx-auto w-full max-w-[375px]" },
+] as const;
+
+type ViewportMode = (typeof VIEWPORT_OPTIONS)[number]["value"];
 
 const MODEL_OPTIONS = [
   { value: "lowCost", label: "Low cost (Haiku)" },
@@ -33,6 +41,7 @@ function AttemptsTable({ attempts }: { attempts: InteractiveLabAttemptReport[] }
         <thead>
           <tr className="bg-[#F3EFE6] text-[#646B82]">
             <th className="px-3 py-2 font-semibold">Tentativa</th>
+            <th className="px-3 py-2 font-semibold">Arquétipo</th>
             <th className="px-3 py-2 font-semibold">Tempo</th>
             <th className="px-3 py-2 font-semibold">HTML</th>
             <th className="px-3 py-2 font-semibold">Problemas do lint</th>
@@ -47,6 +56,15 @@ function AttemptsTable({ attempts }: { attempts: InteractiveLabAttemptReport[] }
               <td className="px-3 py-2 tabular-nums">
                 {attempt.attempt}
                 <span className="block text-[#646B82]">{attempt.model}</span>
+              </td>
+              <td className="px-3 py-2">
+                {attempt.designPlan ? (
+                  <span className="inline-block rounded-full bg-[#E8F0FE] px-2 py-0.5 text-[11px] font-semibold text-[#3E6FD6]">
+                    {attempt.designPlan.archetype}
+                  </span>
+                ) : (
+                  <span className="text-[#646B82]">—</span>
+                )}
               </td>
               <td className="px-3 py-2 tabular-nums">
                 {(attempt.durationMs / 1000).toFixed(1)}s
@@ -82,6 +100,12 @@ export function PreviewAiClient() {
     generatePreviewLabAction,
     INITIAL_STATE,
   );
+  const [viewport, setViewport] = useState<ViewportMode>("fluid");
+  const viewportClass =
+    VIEWPORT_OPTIONS.find((opt) => opt.value === viewport)?.maxWidthClass ??
+    "w-full";
+  const lastAttempt =
+    state.status === "success" ? state.result?.attempts.at(-1) : undefined;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#F3EFE6]/60 text-[#2D3142] lg:h-dvh lg:overflow-hidden">
@@ -221,9 +245,25 @@ export function PreviewAiClient() {
       </aside>
 
       <section aria-label="Palco do conteúdo" className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#2D3142]/8 bg-white">
-        <header className="flex shrink-0 items-center gap-2.5 border-b border-[#2D3142]/6 px-4 py-3">
+        <header className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-[#2D3142]/6 px-4 py-3">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#F3EFE6] text-[#646B82]"><Flask className="size-3.5" /></span>
           <h2 className="truncate font-display text-sm font-medium">{state.status === "success" && state.result ? state.result.lab.title : "Visual explicativo"}</h2>
+          <div className="ml-auto inline-flex items-center gap-1 rounded-xl bg-[#F3EFE6] p-1" role="group" aria-label="Largura do palco">
+            {VIEWPORT_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setViewport(option.value)}
+                className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                  viewport === option.value
+                    ? "bg-white text-[#3E6FD6] shadow-xs"
+                    : "text-[#646B82] hover:text-[#2D3142]"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </header>
         <div className="flex-1 overflow-y-auto p-5 sm:p-8">
       {!isPending && state.status === "idle" && (
@@ -258,7 +298,9 @@ export function PreviewAiClient() {
 
       {!isPending && state.status === "success" && state.result && (
         <div className="space-y-5">
-          <InteractiveLab lab={state.result.lab} />
+          <div className={viewportClass}>
+            <InteractiveLab lab={state.result.lab} />
+          </div>
 
           <details className="space-y-3 rounded-2xl border border-[#2D3142]/10 bg-[#F3EFE6] p-5">
             <summary className="cursor-pointer text-sm font-semibold text-[#2D3142]">
@@ -270,9 +312,29 @@ export function PreviewAiClient() {
                 <strong>{((state.totalMs ?? 0) / 1000).toFixed(1)}s</strong>
               </span>
               <span>
-                Modelo: <strong>{state.result.attempts.at(-1)?.model}</strong>
+                Modelo: <strong>{lastAttempt?.model}</strong>
               </span>
+              {lastAttempt?.designPlan && (
+                <span>
+                  Arquétipo:{" "}
+                  <strong className="rounded-full bg-[#E8F0FE] px-2 py-0.5 text-xs text-[#3E6FD6]">
+                    {lastAttempt.designPlan.archetype}
+                  </strong>
+                </span>
+              )}
             </div>
+            {lastAttempt?.designPlan && (
+              <div className="rounded-xl border border-[#2D3142]/8 bg-white p-3 text-xs text-[#2D3142] space-y-1">
+                <p>
+                  <span className="font-semibold text-[#646B82]">Metáfora visual:</span>{" "}
+                  {lastAttempt.designPlan.visualMetaphor}
+                </p>
+                <p>
+                  <span className="font-semibold text-[#646B82]">Interação:</span>{" "}
+                  {lastAttempt.designPlan.interactionModel}
+                </p>
+              </div>
+            )}
             <AttemptsTable attempts={state.result.attempts} />
           </details>
 

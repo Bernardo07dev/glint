@@ -14,7 +14,7 @@ Prover a tool de step `interactive_lab`: um **visual explicativo em HTML/CSS/JS*
 - **THEN** `TaskContentSchema` continua aceitando o conteúdo, porque a tool é opcional.
 
 ### Requirement: Agente Visual Dedicado com Terra (`runInteractiveLabAgent`)
-`runInteractiveLabAgent` (`lib/step-agents/interactive-lab-agent.ts`) SHALL gerar `title` (título do visual, não da aula), `summary` (1–2 frases) e `html` (fragmento iniciado em `<div class="g-root">`) em **uma única chamada** `generateText` + `Output.object`, recebendo `goal` do step, `sessionTitle`, `refinedGoal` do plano e o perfil resumido do aluno, sem pesquisa na web. O modelo padrão MUST ser `models.fast` (Terra); `lowCost` (Haiku) é aceito apenas como comparação no `/preview-ai`, e `architect` (Hydrogen) MUST NOT ser usado nos labs por custo.
+`runInteractiveLabAgent` (`lib/step-agents/interactive-lab-agent.ts`) SHALL gerar `title` (título do visual, não da aula), `summary` (1–2 frases), `designPlan` (`{ archetype, visualMetaphor, interactionModel }` posicionado antes do HTML como planejamento estruturado) e `html` (fragmento iniciado em `<div class="g-root">`) em **uma única chamada** `generateText` + `Output.object`, recebendo `goal` do step, `sessionTitle`, `refinedGoal` do plano e o perfil resumido do aluno, sem pesquisa na web. O `designPlan` é registrado em `InteractiveLabAttemptReport` (visível no `/preview-ai`) e descartado antes de persistir `InteractiveLabSchema`. O modelo padrão MUST ser `models.fast` (Terra); `lowCost` (Haiku) é aceito apenas como comparação no `/preview-ai`, e `architect` (Hydrogen) MUST NOT ser usado nos labs por custo.
 
 #### Scenario: Geração aprovada no lint
 - **WHEN** a tentativa retorna um HTML que passa em `lintLabHtml`
@@ -34,30 +34,34 @@ A aprovação do lab SHALL ser automática, sem dev no loop e **somente** pelo l
 #### Scenario: Regras rejeitadas pelo lint
 - **WHEN** o HTML contém qualquer item abaixo
 - **THEN** o lint rejeita a tentativa:
-  - tags `<html>`, `<head>`, `<body>`, `<meta>`, `<link>`, `<iframe>`, `<object>`, `<embed>`, `<base>`, `<form>`, `<input>`, `<textarea>`, `<select>`, `<img>`, `<video>`, `<audio>`, `<foreignObject>`, `<image>`;
-  - mais de um `<style>` ou `<script>`, `<script src>`, handlers inline (`onclick=`), `javascript:`;
+  - tags `<html>`, `<head>`, `<body>`, `<meta>`, `<link>`, `<iframe>`, `<object>`, `<embed>`, `<base>`, `<form>`, `<textarea>`, `<select>`, `<img>`, `<video>`, `<audio>`, `<foreignObject>`, `<image>`, e `<input>` sem `type="range"`;
+  - qualquer bloco `<style>` livre (Kit v2 fecha 100% do Design System no CSS da moldura), mais de um `<script>`, `<script src>`, handlers inline (`onclick=`), `javascript:`;
+  - propriedades CSS inline fora de `transform`, `width`, `opacity` e custom properties (`--*`);
   - no script: `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `import(`, `eval`, `new Function`, `window.parent/top/opener`, `postMessage`, storage, `document.cookie`, `alert/confirm/prompt`, navegação por `location`, `setInterval` sem `clearInterval`;
   - referências externas em `src`/`href`/`url()` e `@import`;
-  - hex fora da paleta, `rgb()/hsl()` literais e `font-family` próprio;
+  - hex fora da paleta, `rgb()/hsl()` literais, atributos `fill`/`stroke` hardcoded com cores nomeadas/hex (fora de `none`, `transparent`, `currentColor` ou `url(#g-arrow...)`);
+  - `<svg>` sem `viewBox` com largura entre `420` e `640`, ou com `width`/`height` fixos;
+  - `>= 3` `<rect>` grandes (`width >= 150`, `height >= 36`) com preenchimento saturado ou `>= 4` classes `.g-fill-*` distintas em `<rect>` no mesmo `<svg>` (regra anti-arco-íris);
+  - título duplicado (`<h1>` ou `<h2 class="g-title">`), emojis ou pontos de exclamação (`!`) no texto visível;
   - ausência da raiz `g-root` ou HTML acima de 30.000 caracteres.
 
 #### Scenario: Limitação conhecida
 - **WHEN** um lab com SVG desalinhado, bug de JS ou conteúdo genérico respeita todas as regras
 - **THEN** ele é aprovado, porque o lint não renderiza o visual nem avalia a qualidade pedagógica; a qualidade depende do prompt e é acompanhada pelo time no `/preview-ai`.
 
-### Requirement: Glint Canvas Kit como Fonte Única de Estilo
-`lib/interactive-lab/kit.ts` SHALL concentrar os tokens Aquarela Viva (`LAB_PALETTE`, hex permitidos), o CSS injetado no iframe (`LAB_KIT_CSS`) e a documentação de classes enviada ao prompt (`LAB_KIT_REFERENCE`), para que prompt e render nunca divirjam. A IA MUST NOT decidir cores, fontes ou estilo base: usa só classes do kit e `var(--g-*)`, com Fraunces nos títulos e Plus Jakarta Sans no resto.
+### Requirement: Glint Canvas Kit v2 como Fonte Única de Estilo
+`lib/interactive-lab/kit.ts` SHALL concentrar os tokens Aquarela Viva (`LAB_PALETTE`, incluindo `--g-mint-tint` e `--g-butter-tint`), o CSS injetado no iframe (`LAB_KIT_CSS`) e a documentação de classes enviada ao prompt (`LAB_KIT_REFERENCE`), para que prompt e render nunca divirjam. A IA MUST NOT declarar `<style>` livre nem decidir cores, fontes ou espaçamentos: usa apenas as classes do kit, com Fraunces em `.g-subtitle` e Plus Jakarta Sans no resto. `lib/interactive-lab/document.ts` injeta `<svg class="g-defs-only">` com os markers `#g-arrow`, `#g-arrow-cobalt` e `#g-arrow-coral`, e mede `.g-root` via `getBoundingClientRect().height` no `ResizeObserver` para expandir e encolher sem travar altura.
 
-#### Scenario: Estrutura visual esperada
+#### Scenario: Estrutura visual esperada (4 Arquétipos)
 - **WHEN** o prompt de `lib/interactive-lab/prompts.ts` é montado
-- **THEN** ele pede `.g-split` com `.g-scene` (um `<svg>` inline do objeto real do tema, cores só por `.g-fill-*`/`.g-stroke-*`, texto por `.g-svg-label`, pontos tocáveis por `.g-hot`) e `.g-detail` (`.g-detail-label`, explicação curta e `.g-list`/`.g-kv` com 2–4 observações concretas), 4 a 7 etapas com Voltar/Avançar (`.g-btn`, `.g-steps`) e toque na cena, estilo leve (respiro, bordas sutis, pastel como preenchimento, cobalto só no ativo), pt-BR sem exclamação, no máximo um `<style>` (~60 linhas) e um `<script>` vanilla (~100 linhas), e acessibilidade (`button` real, `aria-live`, `role="button"` + `tabindex` nos pontos do SVG).
+- **THEN** ele exige a escolha de 1 dos 4 arquétipos (`manipulator`, `comparator`, `flow`, `anatomy`) via `designPlan`, separação estrita HTML vs. SVG (geometria no SVG com `viewBox` 460–560 e markers `#g-arrow*`; texto/controles no HTML com `.g-controls`, `.g-slider`, `.g-chips`, `.g-preview`, `.g-status`, `.g-compare`, `.g-split` com `align-items: stretch`, `.g-detail`, `.g-toolbar` e pinos `.g-pin-svg`), semântica estrita de cor (anti-arco-íris), sem título duplicado e em pt-BR sem exclamação ou emojis.
 
 #### Scenario: Interatividade permitida e proibida
 - **WHEN** o lab define interações
-- **THEN** avançar/voltar etapas, tocar em pontos da cena e alternar visões são permitidos, e inputs, respostas, pontuação e ações persistidas são proibidos.
+- **THEN** sliders (`<input type="range">`), chips/segmented controls, comparadores A vs. B, navegação de fluxo e pinos SVG são permitidos; campos de texto, quizzes com pontuação, formulários e ações persistidas são proibidos.
 
 ### Requirement: Mobile como Requisito Crítico
-O prompt SHALL tratar mobile como requisito crítico: o lab MUST funcionar de 320px a 900px sem rolagem horizontal, texto cortado ou sobreposição, com componentes agnósticos de viewport (sem largura/altura fixa em px nos containers), SVG com `viewBox` de 300–400 unidades sem tamanho fixo, rótulos de SVG curtos (até ~14 caracteres) e textos longos no `.g-detail`, `.g-split` empilhando abaixo de 520px, toque em vez de hover e alvos de toque com pelo menos 40px. O CSS base MUST respeitar `prefers-reduced-motion`.
+O prompt SHALL tratar mobile como requisito crítico: o lab MUST funcionar de 320px a 900px sem rolagem horizontal, texto cortado ou sobreposição, com componentes agnósticos de viewport, SVG com `viewBox` de 460–560 unidades sem `width`/`height` fixos, rótulos de SVG curtos (até 14 caracteres), `.g-split` e `.g-compare` empilhando abaixo de 580px, toque em vez de hover e alvos de toque >= 40px (inclusive pinos SVG com círculo invisível `r="22"`). O CSS base MUST respeitar `prefers-reduced-motion`.
 
 #### Scenario: Tela de 320px
 - **WHEN** o lab é aberto em um celular estreito

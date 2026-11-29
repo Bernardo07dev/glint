@@ -50,6 +50,9 @@ interface TaskSessionClientProps {
   durationMinutes: number;
   initialEnrichmentStatus: string;
   initialTaskStatus: string;
+  initialCompletedAt?: string | null;
+  initialDifficultyRating?: string | null;
+  initialUserNotes?: string | null;
   initialContent: TaskContent | null;
   initialCompletedSteps: string[];
   initialStepProgress?: ClientStepProgressItem[];
@@ -80,6 +83,9 @@ export function TaskSessionClient({
   durationMinutes,
   initialEnrichmentStatus,
   initialTaskStatus,
+  initialCompletedAt = null,
+  initialDifficultyRating = null,
+  initialUserNotes = null,
   initialContent,
   initialCompletedSteps,
   initialStepProgress = [],
@@ -139,7 +145,8 @@ export function TaskSessionClient({
     undefined,
   );
   const [gateNotice, setGateNotice] = useState<GateNotice | null>(null);
-  const [finished, setFinished] = useState(initialTaskStatus === "COMPLETED");
+  const isAlreadyCompleted = initialTaskStatus === "COMPLETED";
+  const [finished, setFinished] = useState(isAlreadyCompleted);
 
   const [difficulty, setDifficulty] = useState<DifficultyOption>("just_right");
   const [userNotes, setUserNotes] = useState("");
@@ -657,7 +664,73 @@ export function TaskSessionClient({
                       <ArrowRotateLeft className="size-4" />
                       <span>Tentar novamente</span>
                     </>
-                  ) : (
+                  ) : isAlreadyCompleted ? (
+          <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 py-6 text-center sm:py-8">
+            <MascotBee pose="celebrating" className="h-20 w-24" />
+
+            <div className="max-w-[46ch] space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#95E1B0]/25 px-3 py-1 text-xs font-semibold text-[#236B40]">
+                <CircleCheck className="size-3.5" />
+                Tarefa concluída
+              </span>
+              <h2 className="font-display text-2xl font-medium tracking-tight text-[#2D3142]">
+                Você já concluiu esta sessão
+              </h2>
+              {initialCompletedAt && (
+                <p className="text-[13px] text-[#646B82] tabular-nums">
+                  Concluída em{" "}
+                  {new Intl.DateTimeFormat("pt-BR", {
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric",
+                  }).format(new Date(initialCompletedAt))}
+                </p>
+              )}
+            </div>
+
+            {(initialDifficultyRating || initialUserNotes) && (
+              <div className="w-full space-y-3 rounded-2xl border border-[#2D3142]/8 bg-white p-4 text-left">
+                {initialDifficultyRating && (
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[#646B82]">Ritmo registrado</span>
+                    <span className="font-semibold text-[#2D3142]">
+                      {DIFFICULTY_OPTIONS.find(
+                        (o) => o.value === initialDifficultyRating,
+                      )?.label ?? initialDifficultyRating}
+                    </span>
+                  </div>
+                )}
+                {initialUserNotes && (
+                  <div className="space-y-1 border-t border-[#2D3142]/8 pt-3">
+                    <span className="block text-xs text-[#646B82]">
+                      Sua anotação
+                    </span>
+                    <p className="text-[13px] leading-relaxed text-[#2D3142] whitespace-pre-wrap">
+                      {initialUserNotes}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setFinished(false)}
+                className="rounded-xl px-3.5 py-2 text-[13px] font-medium text-[#646B82] transition-colors hover:bg-[#F3EFE6]/80 hover:text-[#2D3142] cursor-pointer"
+              >
+                Revisar passos
+              </button>
+              <Link
+                href={`/planos/${planId}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#5B8DEF] px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#4A7CE0] cursor-pointer"
+              >
+                <ArrowLeft className="size-4" />
+                <span>Voltar ao plano</span>
+              </Link>
+            </div>
+          </section>
+        ) : (
                     <>
                       <Play className="size-4" />
                       <span>Preparar sessão agora</span>
@@ -665,6 +738,72 @@ export function TaskSessionClient({
                   )}
                 </button>
               </>
+          </section>
+        ) : isAlreadyCompleted ? (
+          <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 py-6 text-center sm:py-8">
+            <MascotBee pose="celebrating" className="h-20 w-24" />
+
+            <div className="max-w-[46ch] space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#95E1B0]/25 px-3 py-1 text-xs font-semibold text-[#236B40]">
+                <CircleCheck className="size-3.5" />
+                Tarefa concluída
+              </span>
+              <h2 className="font-display text-2xl font-medium tracking-tight text-[#2D3142]">
+                Você já concluiu esta sessão
+              </h2>
+              {initialCompletedAt && (
+                <p className="text-[13px] text-[#646B82] tabular-nums">
+                  Concluída em{" "}
+                  {new Intl.DateTimeFormat("pt-BR", {
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric",
+                  }).format(new Date(initialCompletedAt))}
+                </p>
+              )}
+            </div>
+
+            {(initialDifficultyRating || initialUserNotes) && (
+              <div className="w-full space-y-3 rounded-2xl border border-[#2D3142]/8 bg-white p-4 text-left">
+                {initialDifficultyRating && (
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[#646B82]">Ritmo registrado</span>
+                    <span className="font-semibold text-[#2D3142]">
+                      {DIFFICULTY_OPTIONS.find(
+                        (o) => o.value === initialDifficultyRating,
+                      )?.label ?? initialDifficultyRating}
+                    </span>
+                  </div>
+                )}
+                {initialUserNotes && (
+                  <div className="space-y-1 border-t border-[#2D3142]/8 pt-3">
+                    <span className="block text-xs text-[#646B82]">
+                      Sua anotação
+                    </span>
+                    <p className="text-[13px] leading-relaxed text-[#2D3142] whitespace-pre-wrap">
+                      {initialUserNotes}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setFinished(false)}
+                className="rounded-xl px-3.5 py-2 text-[13px] font-medium text-[#646B82] transition-colors hover:bg-[#F3EFE6]/80 hover:text-[#2D3142] cursor-pointer"
+              >
+                Revisar passos
+              </button>
+              <Link
+                href={`/planos/${planId}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#5B8DEF] px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#4A7CE0] cursor-pointer"
+              >
+                <ArrowLeft className="size-4" />
+                <span>Voltar ao plano</span>
+              </Link>
+            </div>
           </section>
         ) : (
           <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-7 py-6 text-center sm:py-8">

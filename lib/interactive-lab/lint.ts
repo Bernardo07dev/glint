@@ -14,7 +14,6 @@ const FORBIDDEN_TAGS = [
   "embed",
   "base",
   "form",
-  "input",
   "textarea",
   "select",
   "img",
@@ -46,39 +45,48 @@ const FORBIDDEN_JS_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\blocation\s*=[^=]/, label: "location =" },
 ];
 
+const ALLOWED_INLINE_STYLE_PROPS = new Set(["transform", "width", "opacity"]);
+const SATURATED_FILL_CLASSES = new Set([
+  "g-fill-cobalt",
+  "g-fill-coral",
+  "g-fill-butter",
+  "g-fill-pistachio",
+]);
+const ALLOWED_SVG_PAINT_VALUES = new Set(["none", "transparent", "currentcolor"]);
+
 function short(text: string): string {
   const cleaned = text.replace(/\s+/g, " ").trim();
   return cleaned.length > 40 ? `${cleaned.slice(0, 40)}…` : cleaned;
 }
 
-function collectStyleContexts(html: string): string[] {
-  const contexts: string[] = [];
+function stripScriptsAndStyles(html: string): string {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "");
+}
 
-  for (const match of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)) {
-    contexts.push(match[1]);
-  }
-  for (const match of html.matchAll(/\bstyle\s*=\s*"([^"]*)"/gi)) {
-    contexts.push(match[1]);
-  }
-  for (const match of html.matchAll(/\bstyle\s*=\s*'([^']*)'/gi)) {
-    contexts.push(match[1]);
-  }
-  for (const match of html.matchAll(
-    /\b(?:fill|stroke|stop-color|color)\s*=\s*"([^"]*)"/gi,
-  )) {
-    contexts.push(match[1]);
-  }
-  for (const match of html.matchAll(
-    /\b(?:fill|stroke|stop-color|color)\s*=\s*'([^']*)'/gi,
-  )) {
-    contexts.push(match[1]);
-  }
+function extractVisibleText(markupOnly: string): string {
+  return markupOnly
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z0-9#]+;/gi, " ");
+}
 
-  return contexts;
+function getAttr(attrs: string, name: string): string | null {
+  const match = attrs.match(
+    new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i"),
+  );
+  if (!match) return null;
+  return match[1] ?? match[2] ?? "";
+}
+
+function isAllowedInlineProp(prop: string): boolean {
+  const normalized = prop.trim().toLowerCase();
+  return normalized.startsWith("--") || ALLOWED_INLINE_STYLE_PROPS.has(normalized);
 }
 
 /**
- * Lint determinístico do HTML gerado pelo agente `interactive_lab`.
+ * Lint determinístico v2 do HTML gerado pelo agente `interactive_lab`.
  * Retorna a lista de problemas (pt-BR); array vazio = aprovado.
  */
 export function lintLabHtml(html: string): string[] {
@@ -106,16 +114,31 @@ export function lintLabHtml(html: string): string[] {
     );
   }
 
+  const markupOnly = stripScriptsAndStyles(trimmed);
+
   for (const tag of FORBIDDEN_TAGS) {
-    const match = trimmed.match(new RegExp(`<\\s*${tag}\\b[^>]*>`, "i"));
+    const match = markupOnly.match(new RegExp(`<\\s*${tag}\\b[^>]*>`, "i"));
     if (match) {
       issues.push(`Tag proibida encontrada: "${short(match[0])}".`);
     }
   }
 
+  // <input> é permitido apenas com type="range".
+  for (const match of markupOnly.matchAll(/<\s*input\b([^>]*)>/gi)) {
+    const typeVal = getAttr(match[1], "type")?.trim().toLowerCase();
+    if (typeVal !== "range") {
+      issues.push(
+        `Apenas <input type="range"> é permitido (recebido: "${short(match[0])}").`,
+      );
+    }
+  }
+
+  // Blocos <style> livres são proibidos no Kit v2.
   const styleCount = (trimmed.match(/<style\b/gi) ?? []).length;
-  if (styleCount > 1) {
-    issues.push(`Foram encontrados ${styleCount} blocos <style>; use no máximo um.`);
+  if (styleCount > 0) {
+    issues.push(
+      `Blocos <style> não são permitidos no Glint Canvas Kit v2 (encontrados: ${styleCount}). Use apenas as classes do kit.`,
+    );
   }
 
   const scriptCount = (trimmed.match(/<script\b/gi) ?? []).length;
@@ -127,7 +150,7 @@ export function lintLabHtml(html: string): string[] {
     issues.push(`<script> com src externo não é permitido: "${short(scriptSrc[0])}".`);
   }
 
-  const inlineHandler = trimmed.match(/\son[a-z]+\s*=\s*["']?[^\s>]{0,20}/i);
+  const inlineHandler = markupOnly.match(/\son[a-z]+\s*=\s*["']?[^\s>]{0,20}/i);
   if (inlineHandler) {
     issues.push(
       `Handler de evento inline não é permitido (use addEventListener no <script>): "${short(inlineHandler[0])}".`,
@@ -146,8 +169,7 @@ export function lintLabHtml(html: string): string[] {
     issues.push(`Referência externa não é permitida: "${short(externalRef[0])}".`);
   }
 
-  // APIs de JS só são checadas dentro do <script>: o texto visível pode citar
-  // "WebSocket", "fetch()" ou "localStorage" ao explicar esses conceitos.
+  // APIs de JS só são checadas dentro do <script>.
   const scriptSource = [
     ...trimmed.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi),
   ]
@@ -168,31 +190,128 @@ export function lintLabHtml(html: string): string[] {
     issues.push("setInterval usado sem clearInterval correspondente.");
   }
 
-  for (const context of collectStyleContexts(trimmed)) {
-    const externalUrlFn = context.match(/url\(\s*["']?\s*(?:https?:|\/\/)[^)]{0,40}/i);
+  // Validação de atributos style="..." inline: apenas transform, width, opacity e --*.
+  for (const match of markupOnly.matchAll(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const styleValue = match[1] ?? match[2] ?? "";
+    const externalUrlFn = styleValue.match(/url\(\s*["']?\s*(?:https?:|\/\/)[^)]{0,40}/i);
     if (externalUrlFn) {
       issues.push(`url() com recurso externo não é permitido: "${short(externalUrlFn[0])}".`);
     }
-    const importRule = context.match(/@import[^;]{0,40}/i);
-    if (importRule) {
-      issues.push(`@import não é permitido: "${short(importRule[0])}".`);
-    }
-    for (const hexMatch of context.matchAll(/#([0-9a-fA-F]{3,8})\b/g)) {
+    for (const hexMatch of styleValue.matchAll(/#([0-9a-fA-F]{3,8})\b/g)) {
       const hex = hexMatch[1].toLowerCase();
       if (!LAB_ALLOWED_HEX.has(hex)) {
         issues.push(
-          `Cor hex fora da paleta Glint: "#${hexMatch[1]}" (use var(--g-*) dos tokens).`,
+          `Cor hex fora da paleta Glint: "#${hexMatch[1]}" (use classes do kit).`,
         );
       }
     }
-    const rgbHsl = context.match(/(?:rgba?|hsla?)\([^)]{0,30}/i);
+    const rgbHsl = styleValue.match(/(?:rgba?|hsla?)\([^)]{0,30}/i);
     if (rgbHsl) {
       issues.push(`Função de cor literal não é permitida: "${short(rgbHsl[0])})".`);
     }
-    const fontFamily = context.match(/font-family\s*:[^;]{0,40}/i);
-    if (fontFamily) {
-      issues.push(`font-family próprio não é permitido: "${short(fontFamily[0])}".`);
+    for (const decl of styleValue.split(";")) {
+      const cleanDecl = decl.trim();
+      if (!cleanDecl) continue;
+      const colonIdx = cleanDecl.indexOf(":");
+      if (colonIdx === -1) continue;
+      const prop = cleanDecl.slice(0, colonIdx).trim();
+      if (!isAllowedInlineProp(prop)) {
+        issues.push(
+          `Propriedade CSS inline não permitida: "${prop}" (apenas transform, width, opacity e --* são aceitos).`,
+        );
+      }
     }
+  }
+
+  // Validação de fill/stroke hardcoded em atributos HTML/SVG (fecha brecha de cores nomeadas).
+  for (const match of markupOnly.matchAll(
+    /\b(fill|stroke)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
+  )) {
+    const attrName = match[1].toLowerCase();
+    const val = (match[2] ?? match[3] ?? "").trim();
+    const lowerVal = val.toLowerCase();
+    const isArrowUrl = /^url\(#g-arrow[a-z-]*\)$/i.test(val);
+    if (!ALLOWED_SVG_PAINT_VALUES.has(lowerVal) && !isArrowUrl) {
+      issues.push(
+        `Atributo ${attrName}="${short(val)}" não é permitido; use as classes .g-fill-* e .g-stroke-* do kit.`,
+      );
+    }
+  }
+
+  // Validação de <svg>: viewBox obrigatório com largura 420–640, sem width/height fixos,
+  // anti-pilha-de-rects saturados e anti-arco-íris.
+  for (const svgMatch of markupOnly.matchAll(/<svg\b([^>]*)>([\s\S]*?)<\/svg\s*>/gi)) {
+    const attrs = svgMatch[1];
+    const body = svgMatch[2];
+
+    if (/\b(?:width|height)\s*=/i.test(attrs)) {
+      issues.push(
+        `Tag <svg> não deve ter atributos width/height fixos; use apenas viewBox.`,
+      );
+    }
+
+    const viewBox = getAttr(attrs, "viewBox");
+    if (!viewBox) {
+      issues.push(`Tag <svg> deve declarar viewBox="0 0 w h" com largura entre 420 e 640.`);
+    } else {
+      const parts = viewBox.trim().split(/[\s,]+/).map(Number);
+      const vbWidth = parts[2];
+      if (parts.length !== 4 || !Number.isFinite(vbWidth) || vbWidth < 420 || vbWidth > 640) {
+        issues.push(
+          `viewBox="${viewBox}" fora da escala 1:1 permitida (largura deve ficar entre 420 e 640).`,
+        );
+      }
+    }
+
+    let saturatedLargeRects = 0;
+    const rectFillClasses = new Set<string>();
+
+    for (const rectMatch of body.matchAll(/<rect\b([^>]*)>/gi)) {
+      const rectAttrs = rectMatch[1];
+      const classAttr = getAttr(rectAttrs, "class") ?? "";
+      const classes = classAttr.split(/\s+/).filter(Boolean);
+      const w = Number(getAttr(rectAttrs, "width") ?? "0");
+      const h = Number(getAttr(rectAttrs, "height") ?? "0");
+
+      for (const cls of classes) {
+        if (cls.startsWith("g-fill-") && cls !== "g-fill-none") {
+          rectFillClasses.add(cls);
+        }
+      }
+
+      if (w >= 150 && h >= 36 && classes.some((cls) => SATURATED_FILL_CLASSES.has(cls))) {
+        saturatedLargeRects++;
+      }
+    }
+
+    if (saturatedLargeRects >= 3) {
+      issues.push(
+        `Detectados ${saturatedLargeRects} <rect> grandes com preenchimento saturado no SVG; use superfícies neutras (--g-white/--g-sand) e reserve cores saturadas para foco.`,
+      );
+    }
+
+    if (rectFillClasses.size >= 4) {
+      issues.push(
+        `Detectado efeito arco-íris no SVG (${rectFillClasses.size} classes .g-fill-* distintas em <rect>); limite as cores à semântica do kit.`,
+      );
+    }
+  }
+
+  // Higiene editorial e anti-duplicação (Unslop).
+  if (/<h1\b/i.test(markupOnly) || /<h2\b[^>]*\bclass\s*=\s*["'][^"']*\bg-title\b/i.test(markupOnly)) {
+    issues.push(
+      `Não repita título principal (<h1> ou <h2 class="g-title">) dentro do fragmento; o cabeçalho já fica fora do iframe.`,
+    );
+  }
+
+  const visibleText = extractVisibleText(markupOnly);
+  if (visibleText.includes("!")) {
+    issues.push(
+      `Evite pontos de exclamação ("!") no texto visível; mantenha tom editorial calmo.`,
+    );
+  }
+  if (/\p{Extended_Pictographic}/u.test(visibleText)) {
+    issues.push(`Emojis não são permitidos no texto visível do Interactive Lab.`);
   }
 
   return [...new Set(issues)];

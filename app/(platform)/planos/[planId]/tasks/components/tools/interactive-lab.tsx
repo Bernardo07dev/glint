@@ -61,7 +61,7 @@ export function InteractiveLab({ lab }: { lab: InteractiveLabData }) {
 
       <p className="max-w-[78ch] text-sm text-[#2D3142]/80">{lab.summary}</p>
 
-      <div className="overflow-hidden rounded-2xl border border-[#2D3142]/10 bg-[#FFFDF8]">
+      <div className="overflow-hidden rounded-2xl border border-[#2D3142]/10 bg-[#FFFFFF]">
         <iframe
           ref={iframeRef}
           sandbox="allow-scripts"
