@@ -13,15 +13,13 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronsCollapseUpRight,
   ChevronsExpandUpRight,
   CircleCheck,
   CircleQuestion,
-  Compass,
   Flag,
   Flask,
-  LayoutSideContentLeft,
-  ListCheck,
   Target,
   Video,
 } from "@gravity-ui/icons";
@@ -42,11 +40,13 @@ const PHASE_LABEL: Record<SessionStepData["phase"], string> = {
   practice: "Prática",
 };
 
-type LeftTab = "roadmap" | "bee";
-type MobilePane = "content" | "roadmap";
+const STEP_INFO = [
+  { id: "objective", label: "Objetivo deste passo", icon: Target },
+  { id: "deliverable", label: "O que você precisa alcançar", icon: Flag },
+] as const;
 
 export interface GateNotice {
-  type: "checklist" | "quiz";
+  type: "quiz";
   message: string;
   key: number;
 }
@@ -58,11 +58,9 @@ interface SessionStepProps {
   step: SessionStepData;
   stepIndex: number;
   totalSteps: number;
-  checkedIndices: number[];
-  onToggleChecklistItem: (itemIndex: number) => void;
   gateNotice?: GateNotice | null;
   quizState?: LiveQuizState;
-  children: ReactNode;
+  children: (videoSummary: ReactNode) => ReactNode;
   onSelectStep?: (index: number) => void;
   onBack?: () => void;
   onNext?: () => void;
@@ -186,47 +184,6 @@ function StepTrail({
   );
 }
 
-/** Realça horários (ex: 01:15, 04:00) e comandos curtos (ex: /init, npm test) dentro do texto do roteiro */
-function formatWalkthroughItem(text: string): ReactNode {
-  const tokenRegex = /(\b\d{1,2}:\d{2}\b|`[^`]+`|\/[a-zA-Z0-9_-]+)/g;
-  const parts = text.split(tokenRegex);
-
-  return parts.map((part, idx) => {
-    if (!part) return null;
-    if (/^\d{1,2}:\d{2}$/.test(part)) {
-      return (
-        <span
-          key={idx}
-          className="mx-0.5 inline-flex items-center rounded-md bg-[#E8F0FE] px-1.5 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-[#3E6FD6]"
-        >
-          {part}
-        </span>
-      );
-    }
-    if (part.startsWith("`") && part.endsWith("`")) {
-      return (
-        <code
-          key={idx}
-          className="mx-0.5 rounded-md border border-[#2D3142]/10 bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[12px] text-[#2D3142]"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (part.startsWith("/")) {
-      return (
-        <code
-          key={idx}
-          className="mx-0.5 rounded-md border border-[#2D3142]/10 bg-[#FFFDF8] px-1.5 py-0.5 font-mono text-[12px] text-[#2D3142]"
-        >
-          {part}
-        </code>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
-
 export function SessionStep({
   planId,
   taskKey,
@@ -234,8 +191,6 @@ export function SessionStep({
   step,
   stepIndex,
   totalSteps,
-  checkedIndices,
-  onToggleChecklistItem,
   gateNotice,
   quizState,
   children,
@@ -245,66 +200,47 @@ export function SessionStep({
   nextLabel = "Próximo passo",
   nextPrimary = true,
 }: SessionStepProps) {
-  const checked = new Set<number>(checkedIndices);
-  const [leftTab, setLeftTab] = useState<LeftTab>("roadmap");
-  const [mobilePane, setMobilePane] = useState<MobilePane>("content");
+  const [openInfo, setOpenInfo] = useState<"objective" | "deliverable" | null>(
+    null,
+  );
   const [mobileBeeOpen, setMobileBeeOpen] = useState(false);
   const [beeMessages, setBeeMessages] = useState<BeeMessage[]>([]);
-  const [checklistPulse, setChecklistPulse] = useState(false);
-  const walkthroughRef = useRef<HTMLDivElement | null>(null);
 
   // Largura redimensionável do painel esquerdo (%) + colapso / modo tela cheia
   const [leftWidthPct, setLeftWidthPct] = useState(38);
   const [isDragging, setIsDragging] = useState(false);
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState(true);
   const [contentFullscreen, setContentFullscreen] = useState(false);
   const [browserFullscreen, setBrowserFullscreen] = useState(false);
+
+  const infoRef = useRef<HTMLDivElement | null>(null);
+
+  // Fecha o dropdown de objetivo/resultado ao clicar fora ou apertar Esc
+  useEffect(() => {
+    if (!openInfo) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!infoRef.current?.contains(e.target as Node)) setOpenInfo(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenInfo(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openInfo]);
 
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const leftAsideRef = useRef<HTMLElement | null>(null);
   const leftWidthPctRef = useRef(leftWidthPct);
-  leftWidthPctRef.current = leftWidthPct;
+  useEffect(() => {
+    leftWidthPctRef.current = leftWidthPct;
+  }, [leftWidthPct]);
 
   const tool = TOOL_META[step.toolRef];
   const ToolIcon = tool?.icon;
-
-  const totalWalkthrough = step.walkthrough.length;
-  const completedWalkthrough = checked.size;
-  const allWalkthroughDone =
-    totalWalkthrough > 0 && completedWalkthrough === totalWalkthrough;
-
-  // Limpa imediatamente o pulse ao trocar de step ou quando o aviso do gate for limpo
-  useEffect(() => {
-    setChecklistPulse(false);
-  }, [step.id]);
-
-  // Quando o Gate de Progressão bloquear o avanço, foca automaticamente o painel correspondente
-  useEffect(() => {
-    if (!gateNotice) {
-      setChecklistPulse(false);
-      return;
-    }
-
-    if (gateNotice.type === "checklist") {
-      setContentFullscreen(false);
-      setLeftCollapsed(false);
-      setLeftTab("roadmap");
-      setMobilePane("roadmap");
-      setChecklistPulse(true);
-      requestAnimationFrame(() => {
-        walkthroughRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-        });
-      });
-      const timer = window.setTimeout(() => setChecklistPulse(false), 1400);
-      return () => window.clearTimeout(timer);
-    }
-
-    if (gateNotice.type === "quiz") {
-      setMobilePane("content");
-    }
-  }, [gateNotice]);
 
   // Drag handle estilo LeetCode para redimensionar as colunas em 60fps direto no DOM
   useEffect(() => {
@@ -376,137 +312,56 @@ export function SessionStep({
     }
   }, []);
 
-  const roadmapAndGoalsSection = (
-    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-5">
-      {/* Cabeçalho do passo dentro dos assets */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg bg-[#F3EFE6] px-2.5 py-1 text-xs font-medium text-[#646B82]">
-            {PHASE_LABEL[step.phase]}
-          </span>
-          <span className="rounded-lg bg-[#FFE07D]/45 px-2.5 py-1 text-xs font-semibold tabular-nums text-[#2D3142]">
-            ~{step.estimatedMinutes} min
-          </span>
-        </div>
+  const summarySection = (
+    <div
+      id="step-summary"
+      ref={infoRef}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <span className="rounded-lg bg-[#F3EFE6] px-2.5 py-1 text-xs font-medium text-[#646B82]">
+        {PHASE_LABEL[step.phase]}
+      </span>
+      <span className="rounded-lg bg-[#FFE07D]/45 px-2.5 py-1 text-xs font-semibold tabular-nums text-[#2D3142]">
+        ~{step.estimatedMinutes} min
+      </span>
 
-        <h2 className="font-display text-lg sm:text-xl font-medium leading-snug text-[#2D3142]">
-          {step.title}
-        </h2>
-      </div>
-
-      {/* Cards de Objetivo e Entregável (Goals & Metas) */}
-      <div className="grid grid-cols-1 gap-2.5">
-        <div className="rounded-2xl border border-[#2D3142]/8 bg-[#FFFDF8] p-3.5 space-y-1">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#2D3142]">
-            <Target className="size-3.5 text-[#5B8DEF]" />
-            <span>Objetivo deste passo</span>
-          </p>
-          <p className="text-xs leading-[1.6] text-[#2D3142]/85">
-            {step.objective}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-[#FF9B85]/25 bg-[#FFF0E5]/60 p-3.5 space-y-1">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#2D3142]">
-            <Flag className="size-3.5 text-[#FF9B85]" />
-            <span>Meta de entrega</span>
-          </p>
-          <p className="text-xs leading-[1.6] text-[#2D3142]/85">
-            {step.deliverable}
-          </p>
-        </div>
-      </div>
-
-      {/* Checklist do Passo a Passo */}
-      <div ref={walkthroughRef} className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Compass
-              className={`size-4 ${
-                allWalkthroughDone ? "text-[#2B6E47]" : "text-[#5B8DEF]"
-              }`}
-            />
-            <h3 className="text-sm text-[#2D3142]">
-              Passo a Passo
-            </h3>
-          </div>
-
-          {(() => {
-            const pct =
-              totalWalkthrough > 0
-                ? Math.round((completedWalkthrough / totalWalkthrough) * 100)
-                : 0;
-            const ringColor = allWalkthroughDone ? "#95E1B0" : "#5B8DEF";
-            return (
-              <div
-                className="inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums text-[#646B82]"
-                title={`${completedWalkthrough} de ${totalWalkthrough} concluídos`}
+      <div className="ml-auto flex items-center gap-1.5">
+        {STEP_INFO.map(({ id, label, icon: Icon }) => {
+          const isOpen = openInfo === id;
+          return (
+            <div key={id} className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenInfo(isOpen ? null : id)}
+                aria-expanded={isOpen}
+                aria-controls={`step-info-${id}`}
+                aria-label={label}
+                title={label}
+                className={`inline-flex size-7 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                  isOpen
+                    ? "border-[#5B8DEF]/30 bg-[#E8F0FE] text-[#3E6FD6]"
+                    : "border-[#2D3142]/10 bg-white text-[#2D3142]/85 hover:bg-[#F3EFE6]"
+                }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="relative flex size-4 items-center justify-center rounded-full"
-                  style={{
-                    background: `conic-gradient(${ringColor} ${pct}%, #E5E0D5 0)`,
-                  }}
-                >
-                  <span className="size-2.5 rounded-full bg-white" />
-                </span>
-                <span>
-                  {completedWalkthrough}/{totalWalkthrough}
-                </span>
-              </div>
-            );
-          })()}
-        </div>
+                <Icon className="size-3.5" />
+              </button>
 
-        {gateNotice &&
-          gateNotice.type === "checklist" &&
-          !allWalkthroughDone && (
-            <p
-              key={gateNotice.key}
-              className="text-xs font-normal text-[#C85A54]/85 transition-opacity duration-300"
-            >
-              {gateNotice.message}
-            </p>
-          )}
-
-        <ol className="space-y-1">
-          {step.walkthrough.map((item, i) => {
-            const isChecked = checked.has(i);
-            return (
-              <li key={i}>
-                <button
-                  type="button"
-                  onClick={() => onToggleChecklistItem(i)}
-                  className={`group flex w-full items-start gap-2.5 rounded-xl px-2 py-2 text-left transition-colors cursor-pointer ${
-                    isChecked
-                      ? "opacity-75 hover:bg-[#F3EFE6]/40"
-                      : "hover:bg-[#F3EFE6]/55"
-                  }`}
+              {isOpen && (
+                <div
+                  id={`step-info-${id}`}
+                  className="absolute right-0 top-full z-30 mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#2D3142]/10 bg-white px-3.5 py-3 shadow-[0_8px_24px_-10px_rgba(45,49,66,0.18)]"
                 >
-                  <span
-                    className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
-                      isChecked
-                        ? "border-[#95E1B0] bg-[#95E1B0] text-[#1F5134]"
-                        : "border-[#2D3142]/20 bg-white group-hover:border-[#5B8DEF]"
-                    }`}
-                  >
-                    {isChecked && <Check className="size-2.5 stroke-[3]" />}
-                  </span>
-                  <span
-                    className={`flex-1 text-[13px] leading-[1.55] ${
-                      isChecked
-                        ? "text-[#646B82] line-through decoration-[#646B82]/40"
-                        : "text-[#2D3142]/90"
-                    }`}
-                  >
-                    {formatWalkthroughItem(item)}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+                  <p className="mb-1 text-[11px] font-semibold text-[#2D3142]">
+                    {label}
+                  </p>
+                  <p className="text-[13px] leading-[1.6] text-[#2D3142]/85">
+                    {id === "objective" ? step.objective : step.deliverable}
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -527,31 +382,6 @@ export function SessionStep({
             <ArrowLeft className="size-3.5 shrink-0" />
             <span className="hidden sm:inline">Plano</span>
           </Link>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (contentFullscreen) {
-                setContentFullscreen(false);
-                setLeftCollapsed(false);
-              } else {
-                setLeftCollapsed((prev) => !prev);
-              }
-            }}
-            title={
-              showLeftColumn
-                ? "Recolher painel de metas e Bee IA"
-                : "Mostrar painel de metas e Bee IA"
-            }
-            aria-label="Alternar painel lateral de metas e IA"
-            className={`hidden lg:inline-flex items-center justify-center size-8 rounded-xl border transition-colors cursor-pointer ${
-              showLeftColumn
-                ? "border-[#5B8DEF]/30 bg-[#E8F0FE] text-[#3E6FD6]"
-                : "border-[#2D3142]/10 bg-white text-[#646B82] hover:bg-[#F3EFE6]"
-            }`}
-          >
-            <LayoutSideContentLeft className="size-4" />
-          </button>
 
           <div className="h-4 w-px bg-[#2D3142]/10 hidden sm:block" />
 
@@ -627,39 +457,6 @@ export function SessionStep({
         </div>
       </header>
 
-      {/* Sub-barra Mobile (< lg): Seletor de Painel em 2 abas (Metas | Conteúdo) */}
-      <div className="flex lg:hidden shrink-0 items-center border-b border-[#2D3142]/10 bg-[#FFFDF8] px-3 py-2">
-        <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-[#F3EFE6] p-1">
-          <button
-            type="button"
-            onClick={() => setMobilePane("roadmap")}
-            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              mobilePane === "roadmap"
-                ? "bg-white text-[#2D3142] shadow-xs"
-                : "text-[#646B82]"
-            }`}
-          >
-            <Compass className="size-3.5 shrink-0 text-[#5B8DEF]" />
-            <span>
-              Metas {completedWalkthrough}/{totalWalkthrough}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobilePane("content")}
-            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              mobilePane === "content"
-                ? "bg-white text-[#2D3142] shadow-xs"
-                : "text-[#646B82]"
-            }`}
-          >
-            {ToolIcon && <ToolIcon className="size-3.5 shrink-0 text-[#5B8DEF]" />}
-            <span>Conteúdo</span>
-          </button>
-        </div>
-      </div>
-
       {/* WORKSPACE SPLIT-SCREEN (ESTILO LEETCODE) */}
       <div
         ref={splitContainerRef}
@@ -667,13 +464,13 @@ export function SessionStep({
           isDragging ? "select-none cursor-col-resize" : ""
         }`}
       >
-        {/* MINI-SIDEBAR FLUTUANTE QUANDO O PAINEL ESQUERDO ESTÁ RECOLHIDO (DESKTOP) */}
+        {/* BOTÃO CIRCULAR FLUTUANTE QUANDO O PAINEL ESQUERDO ESTÁ RECOLHIDO (DESKTOP) */}
         <div
           aria-hidden={showLeftColumn}
-          className={`hidden lg:flex flex-col items-center gap-2 self-start rounded-2xl border border-[#2D3142]/10 bg-white/95 p-1.5 shadow-[0_8px_24px_-10px_rgba(45,49,66,0.18)] backdrop-blur transition-all duration-300 ease-out ${
+          className={`hidden lg:flex flex-col items-center self-start transition-all duration-300 ease-out ${
             showLeftColumn
-              ? "w-0 overflow-hidden border-0 p-0 opacity-0 pointer-events-none mr-0"
-              : "w-13 opacity-100 mr-2.5"
+              ? "w-0 overflow-hidden opacity-0 pointer-events-none mr-0"
+              : "w-11 opacity-100 mr-2.5 pt-0.5"
           }`}
         >
           <button
@@ -681,39 +478,10 @@ export function SessionStep({
             onClick={() => {
               setContentFullscreen(false);
               setLeftCollapsed(false);
-              setLeftTab("roadmap");
-            }}
-            title={`Abrir Objetivo e Passo a Passo (${completedWalkthrough}/${totalWalkthrough})`}
-            aria-label="Abrir Objetivo e Passo a Passo"
-            className="relative flex size-9.5 items-center justify-center rounded-xl text-[#646B82] transition-colors hover:bg-[#E8F0FE] hover:text-[#3E6FD6] cursor-pointer"
-          >
-            <Compass className="size-4.5" />
-            <span className="absolute inset-x-2 bottom-1 h-0.5 overflow-hidden rounded-full bg-[#2D3142]/10">
-              <span
-                className={`block h-full origin-left rounded-full transition-transform duration-300 ${
-                  allWalkthroughDone ? "bg-[#95E1B0]" : "bg-[#5B8DEF]"
-                }`}
-                style={{
-                  transform: `scaleX(${
-                    totalWalkthrough > 0
-                      ? completedWalkthrough / totalWalkthrough
-                      : 0
-                  })`,
-                }}
-              />
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setContentFullscreen(false);
-              setLeftCollapsed(false);
-              setLeftTab("bee");
             }}
             title="Abrir Bee IA"
             aria-label="Abrir Bee IA"
-            className="relative flex size-9.5 items-center justify-center rounded-full border border-[#2D3142]/10 bg-[#FFFDF8] transition-colors hover:border-[#5B8DEF]/40 hover:bg-[#E8F0FE]/60 cursor-pointer"
+            className="relative flex size-10 items-center justify-center rounded-full border border-[#FFE07D]/80 bg-[#FFFDF8] shadow-[0_0_18px_2px_rgba(255,224,125,0.65),0_4px_12px_-4px_rgba(45,49,66,0.12)] transition-all hover:border-[#FFE07D] hover:bg-[#FFF9E6] hover:shadow-[0_0_24px_4px_rgba(255,224,125,0.85)] cursor-pointer"
           >
             <MascotBee pose="curious" className="h-7 w-8 shrink-0" />
             {beeMessages.length > 0 && (
@@ -722,15 +490,15 @@ export function SessionStep({
           </button>
         </div>
 
-        {/* PAINEL ESQUERDO: ASSETS (GOALS, METAS, ROTEIRO) + BEE IA */}
+        {/* PAINEL ESQUERDO: BEE IA */}
         <aside
           ref={leftAsideRef}
-          aria-label="Metas, roteiro e Bee IA"
+          aria-label="Bee IA"
           aria-hidden={!showLeftColumn}
           style={{
             width: showLeftColumn ? `${leftWidthPct}%` : "0%",
           }}
-          className={`relative shrink-0 flex-col overflow-hidden rounded-none bg-white sm:rounded-2xl max-lg:w-full! ${
+          className={`relative hidden lg:flex shrink-0 flex-col overflow-hidden rounded-none bg-white sm:rounded-2xl ${
             isDragging
               ? ""
               : "transition-[width,min-width,max-width,opacity,border-width] duration-300 ease-out"
@@ -738,98 +506,19 @@ export function SessionStep({
             showLeftColumn
               ? "border-0 sm:border sm:border-[#2D3142]/10 sm:shadow-2xs lg:min-w-[260px] lg:max-w-[680px] lg:opacity-100"
               : "lg:min-w-0 lg:max-w-0 lg:border-0 lg:opacity-0 lg:pointer-events-none"
-          } ${
-            mobilePane === "roadmap" ? "flex" : "hidden lg:flex"
           }`}
         >
-          {/* Animação circular de borda via SVG leve (zero layout/mask impact) */}
-          {checklistPulse && gateNotice?.type === "checklist" && !allWalkthroughDone && (
-            <svg
-              key={gateNotice.key}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible"
-            >
-              <rect
-                x="1"
-                y="1"
-                width="calc(100% - 2px)"
-                height="calc(100% - 2px)"
-                rx="15"
-                ry="15"
-                fill="none"
-                stroke="#FF9B85"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                pathLength={100}
-                strokeDasharray="28 72"
-                className="animate-gate-border-stroke"
-              />
-            </svg>
-          )}
-            {/* Header de Abas do Painel Esquerdo */}
-            <div className="hidden lg:flex h-12 shrink-0 items-center gap-2.5 px-4 pt-1">
-              <button
-                type="button"
-                onClick={() => setLeftTab("roadmap")}
-                title="Resumo e Passo a Passo"
-                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  leftTab === "roadmap"
-                    ? "bg-[#E8F0FE] text-[#3E6FD6]"
-                    : "text-[#646B82] hover:bg-[#F3EFE6]/70 hover:text-[#2D3142]"
-                }`}
-              >
-                <ListCheck className="size-3.5" />
-                <span>Resumo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLeftTab("bee")}
-                title="Bee IA"
-                aria-label="Abrir Bee IA"
-                className={`relative flex size-8 items-center justify-center rounded-full border transition-colors cursor-pointer ${
-                  leftTab === "bee"
-                    ? "border-[#5B8DEF] bg-[#E8F0FE]"
-                    : "border-[#2D3142]/12 bg-white hover:border-[#5B8DEF]/40 hover:bg-[#E8F0FE]/50"
-                }`}
-              >
-                <MascotBee
-                  pose={leftTab === "bee" ? "focus" : "curious"}
-                  className="h-5 w-6 shrink-0"
-                />
-                {beeMessages.length > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#5B8DEF]" />
-                )}
-              </button>
-            </div>
-
-            {/* Corpo do Painel Esquerdo (Desktop: segue leftTab | Mobile: segue mobilePane) */}
-            <div className="flex flex-1 min-h-0 flex-col">
-              {/* Desktop view */}
-              <div className="hidden lg:flex flex-1 min-h-0 flex-col">
-                {leftTab === "roadmap" && roadmapAndGoalsSection}
-
-                {leftTab === "bee" && (
-                  <BeeHelperPanel
-                    embedded
-                    planId={planId}
-                    taskKey={taskKey}
-                    stepId={step.id}
-                    totalWalkthrough={totalWalkthrough}
-                    toolRef={step.toolRef}
-                    checkedWalkthroughIndices={Array.from(checked)}
-                    quizState={quizState}
-                    messages={beeMessages}
-                    onMessagesChange={setBeeMessages}
-                  />
-                )}
-              </div>
-
-              {/* Mobile view */}
-              <div className="flex lg:hidden flex-1 min-h-0 flex-col">
-                {mobilePane === "roadmap" && roadmapAndGoalsSection}
-              </div>
-            </div>
+            <BeeHelperPanel
+              embedded
+              planId={planId}
+              taskKey={taskKey}
+              stepId={step.id}
+              toolRef={step.toolRef}
+              quizState={quizState}
+              messages={beeMessages}
+              onMessagesChange={setBeeMessages}
+              onClose={() => setLeftCollapsed(true)}
+            />
           </aside>
 
         {/* DIVISOR REDIMENSIONÁVEL (RESIZE HANDLE ESTILO LEETCODE) */}
@@ -874,9 +563,7 @@ export function SessionStep({
         {/* PAINEL DIREITO: CONTEÚDO PRINCIPAL (VÍDEO, GUIA OU QUIZ) */}
         <section
           aria-label="Conteúdo do passo"
-          className={`flex-1 min-w-0 min-h-0 flex-col overflow-hidden rounded-none border-0 bg-white sm:rounded-2xl sm:border sm:border-[#2D3142]/10 sm:shadow-2xs ${
-            mobilePane === "content" ? "flex" : "hidden lg:flex"
-          }`}
+          className="flex flex-1 min-w-0 min-h-0 flex-col overflow-hidden rounded-none border-0 bg-white sm:rounded-2xl sm:border sm:border-[#2D3142]/10 sm:shadow-2xs"
         >
           {/* Barra superior do Painel Direito */}
           <div className="flex h-11 sm:h-12 shrink-0 items-center justify-between gap-3 px-4 sm:pt-1">
@@ -899,13 +586,18 @@ export function SessionStep({
           {/* Palco com scroll na extrema direita e StepTrail vertical sempre visível */}
           <div className="relative flex-1 min-h-0">
             <div
-              className={`h-full overflow-y-auto sm:px-8 sm:py-7 md:pr-16 lg:px-10 lg:pr-18 ${
+              className={`h-full overflow-y-auto sm:px-8 sm:pt-4 sm:pb-7 md:pr-16 lg:px-10 lg:pr-18 ${
                 step.toolRef === "video"
                   ? "px-0 pt-0 pb-24"
                   : "px-4 py-5 pb-24"
               }`}
             >
               <div className="mx-auto w-full max-w-5xl space-y-4">
+                {step.toolRef !== "video" && (
+                  <div className="px-4 pt-4 sm:p-0">
+                    {summarySection}
+                  </div>
+                )}
                 {gateNotice && gateNotice.type === "quiz" && (
                   <div
                     key={gateNotice.key}
@@ -918,7 +610,7 @@ export function SessionStep({
                     {gateNotice.message}
                   </div>
                 )}
-                {children}
+                {children(step.toolRef === "video" ? summarySection : null)}
               </div>
             </div>
 
@@ -963,9 +655,7 @@ export function SessionStep({
             planId={planId}
             taskKey={taskKey}
             stepId={step.id}
-            totalWalkthrough={totalWalkthrough}
             toolRef={step.toolRef}
-            checkedWalkthroughIndices={Array.from(checked)}
             quizState={quizState}
             messages={beeMessages}
             onMessagesChange={setBeeMessages}

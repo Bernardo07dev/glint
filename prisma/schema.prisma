@@ -129,7 +129,6 @@ model PlanTask {
   jevAlignmentScore Float?
   enrichedAt        DateTime?
 
-  stepsPlan         Json?
   content           Json?
 
   status            TaskStatus             @default(LOCKED)
@@ -168,9 +167,6 @@ model PlanTaskStepProgress {
   estimatedMinutes    Int
 
   status              StepProgressStatus @default(PENDING)
-
-  totalChecklistItems Int                @default(0)
-  checkedItems        Int[]              @default([])
 
   timeSpentSeconds    Int                @default(0)
   startedAt           DateTime?

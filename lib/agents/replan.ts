@@ -353,14 +353,6 @@ export async function runReplanTurn(
           .map((t) => {
             const rows = t.stepProgress ?? [];
             const spentSec = rows.reduce((acc, r) => acc + r.timeSpentSeconds, 0);
-            const checkedCount = rows.reduce(
-              (acc, r) => acc + r.checkedItems.length,
-              0,
-            );
-            const totalChecklist = rows.reduce(
-              (acc, r) => acc + r.totalChecklistItems,
-              0,
-            );
             const quizRow = rows.find(
               (r) => r.toolType === "active_recall_quiz" && r.quizData,
             );
@@ -371,17 +363,13 @@ export async function runReplanTurn(
               spentSec > 0
                 ? `, tempo real: ${(spentSec / 60).toFixed(1)}m/${t.durationMinutes}m`
                 : "";
-            const checklistTag =
-              totalChecklist > 0
-                ? `, checklist: ${checkedCount}/${totalChecklist}`
-                : "";
             const quizTag = parsedQuiz?.firstAttemptScore
               ? `, quiz 1ª tent.: ${parsedQuiz.firstAttemptScore.correct}/${parsedQuiz.firstAttemptScore.total}`
               : "";
 
             return `- #${t.order} ${t.title} (${t.status}${
               t.difficultyRating ? `, dificuldade: ${t.difficultyRating}` : ""
-            }${timeTag}${checklistTag}${quizTag}${
+            }${timeTag}${quizTag}${
               t.userNotes ? `, nota: "${t.userNotes}"` : ""
             })`;
           })

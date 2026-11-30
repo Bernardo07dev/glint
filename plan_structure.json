@@ -48,29 +48,13 @@
 
       "pedagogy": {
         "taskType": "concept_and_setup",
-        "requiredTools": ["youtube_video", "practice_checklist"]
+        "requiredTools": ["video", "concept_explainer", "active_recall_quiz"]
       },
 
       "backgroundWorker": {
         "enrichmentStatus": "completed",
         "searchQueryUsed": "Claude Code CLI tutorial setup CLAUDE.md best practices",
         "jevAlignmentScore": 0.94
-      },
-
-      "content": {
-        "video": {
-          "youtubeId": "dQw4w9WgXcQ",
-          "title": "Claude Code Full Setup & CLAUDE.md Guide",
-          "channel": "AI Engineering",
-          "watchStartSeconds": 75,
-          "watchEndSeconds": 920,
-          "transcriptSummary": "Explica instalação via npm, comando /init e como estruturar regras de estilo no CLAUDE.md."
-        },
-        "steps": [
-          "Assista ao trecho selecionado (01:15 até 15:20) focando em como o comando /init escaneia o projeto.",
-          "Rode `npm install -g @anthropic-ai/claude-code` no terminal e autentique sua conta.",
-          "Execute `/init` no seu repositório e adicione 3 regras específicas da sua stack no CLAUDE.md gerado."
-        ]
       }
     },
     {
@@ -97,16 +81,14 @@
 
       "pedagogy": {
         "taskType": "hands_on_practice",
-        "requiredTools": ["youtube_video", "code_sandbox"]
+        "requiredTools": ["video", "interactive_lab", "active_recall_quiz"]
       },
 
       "backgroundWorker": {
         "enrichmentStatus": "queued",
         "searchQueryUsed": "Claude Code Plan Mode Shift Tab workflow tutorial",
         "jevAlignmentScore": null
-      },
-
-      "content": null
+      }
     }
   ]
 }

@@ -130,7 +130,6 @@ ${collectedSteps}${occupiedSection}${previousSummary}${feedbackSection}`,
         searchQueryUsed: task.searchQueryUsed,
         jevAlignmentScore: null,
       },
-      content: null,
     };
   });
 

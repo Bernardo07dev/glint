@@ -79,7 +79,6 @@ export interface PlanTask {
     searchQueryUsed: string;
     jevAlignmentScore: number | null;
   };
-  content: unknown | null;
 }
 
 export interface PlanStructure {

@@ -20,8 +20,8 @@ Quando sessões são reagendadas em cascata (`reschedulePlanTasks`), o sistema S
 - **WHEN** `reschedulePlanTasks` move datas de sessões com `enrichmentStatus` em `PENDING` ou `FAILED`
 - **THEN** `reschedulePlanTaskRuns` reagenda o `previousTriggerRunId` para o novo `nextTriggerAt` (ou cria novo run caso não exista) e atualiza `triggerRunId` na tabela `PlanTask`.
 
-### Requirement: Lock Atômico Anti-Duplicidade e Persistência Espelhada
-O executor `enrichPlanTaskDirect` MUST adquirir um lock atômico no banco (`enrichmentStatus` de `PENDING` ou `FAILED` para `GENERATING`) antes de invocar LLMs ou APIs externas, persistir `stepsPlan` logo após o Estágio 1, gravar `content` validado com `enrichmentStatus = "READY"` espelhando em `LearningPlan.planStructure` e reverter para `FAILED` em caso de exceção.
+### Requirement: Lock Atômico Anti-Duplicidade e Persistência
+O executor `enrichPlanTaskDirect` MUST adquirir um lock atômico no banco (`enrichmentStatus` de `PENDING` ou `FAILED` para `GENERATING`) antes de invocar LLMs ou APIs externas, gravar `content` validado em `PlanTask.content` com `enrichmentStatus = "READY"` (atualizando o status `backgroundWorker` em `LearningPlan.planStructure`) e reverter para `FAILED` em caso de exceção.
 
 #### Scenario: Concorrência entre job agendado e geração sob demanda
 - **WHEN** duas execuções tentam enriquecer a mesma `PlanTask` simultaneamente

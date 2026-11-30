@@ -105,16 +105,12 @@ export async function enrichPlanTaskDirect(
       );
 
       let actualTimeSpentSeconds = 0;
-      let checklistCompletedItems = 0;
-      let checklistTotalItems = 0;
       let quizFirstAttemptScore: { correct: number; total: number } | null =
         null;
       const quizWrongQuestions: string[] = [];
 
       const stepTelemetry = previousTask.stepProgress.map((sp) => {
         actualTimeSpentSeconds += sp.timeSpentSeconds;
-        checklistCompletedItems += sp.checkedItems.length;
-        checklistTotalItems += sp.totalChecklistItems;
 
         if (sp.toolType === "active_recall_quiz" && sp.quizData) {
           const parsedQuiz = parseStepQuizProgress(sp.quizData);
@@ -135,8 +131,6 @@ export async function enrichPlanTaskDirect(
           toolType: sp.toolType,
           estimatedMinutes: sp.estimatedMinutes,
           timeSpentSeconds: sp.timeSpentSeconds,
-          checkedCount: sp.checkedItems.length,
-          totalChecklistItems: sp.totalChecklistItems,
           status: sp.status,
         };
       });
@@ -147,8 +141,6 @@ export async function enrichPlanTaskDirect(
         userNotes: previousTask.userNotes,
         estimatedDurationMinutes: previousTask.durationMinutes,
         actualTimeSpentSeconds,
-        checklistCompletedItems,
-        checklistTotalItems,
         quizFirstAttemptScore,
         quizWrongQuestions,
         stepTelemetry,
@@ -177,16 +169,7 @@ export async function enrichPlanTaskDirect(
       previousFeedback: previousTaskTelemetry,
     };
 
-    const result = await runEnrichTaskPipeline(context, {
-      onBlueprintReady: async (stepsPlan) => {
-        await prisma.planTask.update({
-          where: { id: planTask.id },
-          data: {
-            stepsPlan: stepsPlan as unknown as Prisma.InputJsonValue,
-          },
-        });
-      },
-    });
+    const result = await runEnrichTaskPipeline(context);
 
     const validatedContent = TaskContentSchema.parse(result.content);
 
@@ -209,7 +192,6 @@ export async function enrichPlanTaskDirect(
 
             return {
               ...taskItem,
-              content: validatedContent,
               backgroundWorker: {
                 ...(taskItem.backgroundWorker ?? {}),
                 enrichmentStatus: "completed",
@@ -245,7 +227,6 @@ export async function enrichPlanTaskDirect(
       prisma.planTask.update({
         where: { id: planTask.id },
         data: {
-          stepsPlan: result.stepsPlan as unknown as Prisma.InputJsonValue,
           content: validatedContent as unknown as Prisma.InputJsonValue,
           jevAlignmentScore: result.jevAlignmentScore,
           enrichmentStatus: "READY",

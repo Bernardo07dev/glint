@@ -34,8 +34,6 @@ export interface PreviousStepTelemetryItem {
   toolType: string;
   estimatedMinutes: number;
   timeSpentSeconds: number;
-  checkedCount: number;
-  totalChecklistItems: number;
   status: string;
 }
 
@@ -45,8 +43,6 @@ export interface PreviousTaskFeedback {
   userNotes?: string | null;
   estimatedDurationMinutes?: number;
   actualTimeSpentSeconds?: number;
-  checklistCompletedItems?: number;
-  checklistTotalItems?: number;
   quizFirstAttemptScore?: {
     correct: number;
     total: number;
@@ -150,15 +146,6 @@ export function formatPreviousFeedbackSummary(
     );
   }
 
-  if (
-    typeof previousFeedback.checklistTotalItems === "number" &&
-    previousFeedback.checklistTotalItems > 0
-  ) {
-    parts.push(
-      `Aderência ao checklist prático: ${previousFeedback.checklistCompletedItems ?? 0}/${previousFeedback.checklistTotalItems} itens concluídos`,
-    );
-  }
-
   if (previousFeedback.quizFirstAttemptScore) {
     const { correct, total } = previousFeedback.quizFirstAttemptScore;
     parts.push(
@@ -183,7 +170,7 @@ export function formatPreviousFeedbackSummary(
   ) {
     const stepLines = previousFeedback.stepTelemetry.map((st) => {
       const spentMin = (st.timeSpentSeconds / 60).toFixed(1);
-      return `  - [${st.toolType}] "${st.title}": ${spentMin}m gastos / ${st.estimatedMinutes}m est. | checklist ${st.checkedCount}/${st.totalChecklistItems} (${st.status})`;
+      return `  - [${st.toolType}] "${st.title}": ${spentMin}m gastos / ${st.estimatedMinutes}m est. (${st.status})`;
     });
     parts.push(`Telemetria por step:\n${stepLines.join("\n")}`);
   }

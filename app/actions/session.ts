@@ -35,134 +35,6 @@ function sanitizeDeltaSeconds(raw?: number): number {
   return Math.min(MAX_TIME_DELTA_SECONDS, Math.round(raw));
 }
 
-export async function toggleStepAction(input: {
-  planId: string;
-  taskId: string;
-  stepIndex: number;
-}): Promise<{ success: boolean; completedSteps?: number[]; error?: string }> {
-  const user = await getSessionUser();
-  if (!user) return { success: false, error: "Sessão expirada" };
-
-  const plan = await prisma.learningPlan.findUnique({
-    where: { id: input.planId },
-  });
-
-  if (!plan || plan.userId !== user.id) {
-    return { success: false, error: "Plano não encontrado" };
-  }
-
-  const structure = parsePlanStructure(plan.planStructure);
-  if (!structure) {
-    return { success: false, error: "Estrutura do plano inválida" };
-  }
-
-  const taskIdx = structure.tasks.findIndex((t) => t.taskId === input.taskId);
-  if (taskIdx === -1) {
-    return { success: false, error: "Sessão não encontrada" };
-  }
-
-  const task = structure.tasks[taskIdx];
-  const currentSteps = new Set<number>(
-    Array.isArray(task.completedSteps) ? task.completedSteps : [],
-  );
-
-  if (currentSteps.has(input.stepIndex)) {
-    currentSteps.delete(input.stepIndex);
-  } else {
-    currentSteps.add(input.stepIndex);
-  }
-
-  const nextCompletedSteps = Array.from(currentSteps).sort((a, b) => a - b);
-  const currentStatus = getTaskStatus(task);
-
-  structure.tasks[taskIdx] = {
-    ...task,
-    completedSteps: nextCompletedSteps,
-    status: currentStatus === "pending" ? "in_progress" : currentStatus,
-  };
-
-  await prisma.learningPlan.update({
-    where: { id: plan.id },
-    data: {
-      planStructure: structure as unknown as Prisma.InputJsonValue,
-    },
-  });
-
-  return { success: true, completedSteps: nextCompletedSteps };
-}
-
-export async function completeSessionAction(input: {
-  planId: string;
-  taskId: string;
-  feedback: DifficultyFeedback;
-}): Promise<{ success: boolean; planCompleted?: boolean; error?: string }> {
-  const user = await getSessionUser();
-  if (!user) return { success: false, error: "Sessão expirada" };
-
-  const plan = await prisma.learningPlan.findUnique({
-    where: { id: input.planId },
-  });
-
-  if (!plan || plan.userId !== user.id) {
-    return { success: false, error: "Plano não encontrado" };
-  }
-
-  const structure = parsePlanStructure(plan.planStructure);
-  if (!structure) {
-    return { success: false, error: "Estrutura do plano inválida" };
-  }
-
-  const taskIdx = structure.tasks.findIndex((t) => t.taskId === input.taskId);
-  if (taskIdx === -1) {
-    return { success: false, error: "Sessão não encontrada" };
-  }
-
-  const nowIso = new Date().toISOString();
-  structure.tasks[taskIdx] = {
-    ...structure.tasks[taskIdx],
-    status: "completed",
-    completedAt: nowIso,
-    difficultyFeedback: input.feedback,
-  };
-
-  const totalTasks = structure.tasks.length;
-  const completedTasks = structure.tasks.filter(
-    (t) => getTaskStatus(t) === "completed",
-  ).length;
-  const isPlanCompleted = totalTasks > 0 && completedTasks >= totalTasks;
-
-  await prisma.$transaction([
-    prisma.learningPlan.update({
-      where: { id: plan.id },
-      data: {
-        planStructure: structure as unknown as Prisma.InputJsonValue,
-        totalTasks,
-        completedTasks,
-        stage: isPlanCompleted ? "COMPLETED" : plan.stage,
-      },
-    }),
-    prisma.user.update({
-      where: { id: user.id },
-      data: { lastActiveAt: new Date() },
-    }),
-  ]);
-
-  after(() =>
-    refreshUserAnimationPhrases({
-      userId: user.id,
-      columns: ["homeSplashReady", "homeSplashStreak", "homeSplashRest", "plansHub", "waitingFrontTap"],
-      event: "finish_session",
-      context: `Sessão "${structure.tasks[taskIdx].title}" concluída (${completedTasks}/${totalTasks}, feedback: ${input.feedback}).`,
-    }),
-  );
-
-  revalidatePath("/home");
-  revalidatePath("/planos");
-  revalidatePath(`/planos/${plan.id}`);
-
-  return { success: true, planCompleted: isPlanCompleted };
-}
-
 export async function rescheduleTodayAction(input: {
   planId: string;
   taskId: string;
@@ -515,78 +387,6 @@ export async function selectStepAction(input: {
   return { success: true };
 }
 
-export async function updateStepChecklistAction(input: {
-  planId: string;
-  taskIdentifier: string;
-  stepId: string;
-  checkedItems: number[];
-}): Promise<{
-  success: boolean;
-  checkedItems?: number[];
-  error?: string;
-}> {
-  const user = await getSessionUser();
-  if (!user) return { success: false, error: "Sessão expirada" };
-
-  const planTask = await prisma.planTask.findFirst({
-    where: {
-      planId: input.planId,
-      plan: { userId: user.id },
-      OR: [{ id: input.taskIdentifier }, { taskKey: input.taskIdentifier }],
-    },
-    select: {
-      id: true,
-      status: true,
-      stepProgress: {
-        where: { stepId: input.stepId },
-        take: 1,
-      },
-    },
-  });
-
-  if (!planTask) return { success: false, error: "Sessão não encontrada" };
-
-  const stepRow = planTask.stepProgress[0];
-  if (!stepRow) return { success: false, error: "Passo não encontrado" };
-
-  const maxItems = stepRow.totalChecklistItems;
-  const sanitized = Array.from(
-    new Set(
-      (input.checkedItems ?? []).filter(
-        (idx) =>
-          Number.isInteger(idx) &&
-          idx >= 0 &&
-          (maxItems <= 0 || idx < maxItems),
-      ),
-    ),
-  ).sort((a, b) => a - b);
-
-  const now = new Date();
-
-  await prisma.$transaction([
-    prisma.planTaskStepProgress.update({
-      where: { id: stepRow.id },
-      data: {
-        checkedItems: { set: sanitized },
-        lastInteractionAt: now,
-        ...(stepRow.status === "PENDING"
-          ? { status: "IN_PROGRESS", startedAt: stepRow.startedAt ?? now }
-          : {}),
-      },
-    }),
-    ...(planTask.status === "LOCKED" || planTask.status === "AVAILABLE"
-      ? [
-          prisma.planTask.update({
-            where: { id: planTask.id },
-            data: { status: "IN_PROGRESS" },
-          }),
-        ]
-      : []),
-  ]);
-
-  return { success: true, checkedItems: sanitized };
-}
-
 export async function recordQuizAnswerAction(input: {
   planId: string;
   taskIdentifier: string;
@@ -695,12 +495,11 @@ export async function recordStepProgressAction(input: {
   stepId: string;
   nextStepId?: string;
   elapsedSeconds?: number;
-  checkedItems?: number[];
   quizProgress?: StepQuizProgress | null;
 }): Promise<{
   success: boolean;
   completedSteps?: string[];
-  code?: "CHECKLIST_INCOMPLETE" | "QUIZ_INCOMPLETE";
+  code?: "QUIZ_INCOMPLETE";
   error?: string;
 }> {
   const user = await getSessionUser();
@@ -736,28 +535,6 @@ export async function recordStepProgressAction(input: {
     : undefined;
 
   if (currentRow) {
-    const maxItems = currentRow.totalChecklistItems;
-    const effectiveChecked = input.checkedItems
-      ? Array.from(
-          new Set(
-            input.checkedItems.filter(
-              (idx) =>
-                Number.isInteger(idx) &&
-                idx >= 0 &&
-                (maxItems <= 0 || idx < maxItems),
-            ),
-          ),
-        ).sort((a, b) => a - b)
-      : currentRow.checkedItems;
-
-    if (maxItems > 0 && effectiveChecked.length < maxItems) {
-      return {
-        success: false,
-        code: "CHECKLIST_INCOMPLETE",
-        error: `Marque todos os itens do Passo a Passo (${effectiveChecked.length}/${maxItems}) antes de avançar.`,
-      };
-    }
-
     const effectiveQuiz = input.quizProgress
       ? parseStepQuizProgress(input.quizProgress)
       : parseStepQuizProgress(currentRow.quizData);
@@ -784,7 +561,6 @@ export async function recordStepProgressAction(input: {
         where: { id: currentRow.id },
         data: {
           status: "COMPLETED",
-          checkedItems: { set: effectiveChecked },
           ...(effectiveQuiz
             ? {
                 quizData:

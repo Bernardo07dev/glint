@@ -22,7 +22,6 @@ const BeeRequestSchema = z.object({
     .max(30),
   liveStepContext: z.object({
     currentStepId: z.string().min(1),
-    checkedWalkthroughIndices: z.array(z.number().int().nonnegative()).default([]),
     quizState: z
       .object({
         activeQuestionId: z.string().optional(),
@@ -152,7 +151,6 @@ function buildBeeSystemPrompt({
   durationMinutes,
   content,
   currentStepId,
-  checkedWalkthroughIndices,
   quizState,
   stepProgressRows,
 }: {
@@ -167,7 +165,6 @@ function buildBeeSystemPrompt({
   durationMinutes: number;
   content: TaskContent;
   currentStepId: string;
-  checkedWalkthroughIndices: number[];
   quizState?: {
     activeQuestionId?: string;
     phase: "answering" | "confirmed";
@@ -181,27 +178,17 @@ function buildBeeSystemPrompt({
   );
   const currentStepRow = step ? progressByStepId.get(step.id) : undefined;
 
-  const effectiveCheckedIndices =
-    checkedWalkthroughIndices.length > 0
-      ? checkedWalkthroughIndices
-      : (currentStepRow?.checkedItems ?? []);
-  const checkedSet = new Set(effectiveCheckedIndices);
-
   const stepsOverview = content.steps
     .map((s) => {
       const row = progressByStepId.get(s.id);
       const timeMin = row ? Math.round(row.timeSpentSeconds / 60) : 0;
       const telemetryTag = row
-        ? ` [status: ${row.status}, checklist: ${row.checkedItems.length}/${row.totalChecklistItems}, tempo real: ${timeMin}m/${s.estimatedMinutes}m]`
+        ? ` [status: ${row.status}, tempo real: ${timeMin}m/${s.estimatedMinutes}m]`
         : "";
       return `- Passo ${s.order}: "${s.title}" (${s.phase}, tool: ${s.toolRef})${telemetryTag}${
         s.id === step?.id ? " <-- [PASSO ATUAL]" : ""
       }`;
     })
-    .join("\n");
-
-  const walkthroughLines = (step?.walkthrough ?? [])
-    .map((item, idx) => `  ${checkedSet.has(idx) ? "[x]" : "[ ]"} ${idx + 1}. ${item}`)
     .join("\n");
 
   const currentSpentSeconds = currentStepRow?.timeSpentSeconds ?? 0;
@@ -256,12 +243,9 @@ ${stepsOverview}
 [CONTEXTO NÍVEL 3 — PASSO ATUAL NA TELA]
 - Passo ${step?.order ?? 1}: ${step?.title ?? ""}
 - Fase: ${step?.phase ?? ""} | Ferramenta: ${step?.toolRef ?? ""}
-- Tempo dedicado neste passo até agora: ${currentSpentMinutes} min (estimado: ${step?.estimatedMinutes ?? 0} min)
-- Progresso do Passo a Passo: ${checkedSet.size}/${step?.walkthrough.length ?? 0} itens concluídos${quizTelemetryBlock}
+- Tempo dedicado neste passo até agora: ${currentSpentMinutes} min (estimado: ${step?.estimatedMinutes ?? 0} min)${quizTelemetryBlock}
 - Objetivo do passo: ${step?.objective ?? ""}
-- Entregável esperado ao concluir: ${step?.deliverable ?? ""}
-- Roteiro passo a passo (itens marcados com [x] já foram feitos pelo aluno):
-${walkthroughLines}
+- O que precisa alcançar (meta): ${step?.deliverable ?? ""}
 
 ${activeToolBlock}`;
 }
@@ -345,7 +329,6 @@ export async function POST(
     durationMinutes: planTask.durationMinutes,
     content: taskContent,
     currentStepId: liveStepContext.currentStepId,
-    checkedWalkthroughIndices: liveStepContext.checkedWalkthroughIndices,
     quizState: liveStepContext.quizState,
     stepProgressRows: planTask.stepProgress,
   });

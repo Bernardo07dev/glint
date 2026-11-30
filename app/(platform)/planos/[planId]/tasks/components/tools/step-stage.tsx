@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { StepQuizProgress } from "@/lib/tasks/step-progress";
 import { VideoToolPlayer } from "./video-tool-player";
 import { ConceptExplainer } from "./concept-explainer";
@@ -9,6 +10,7 @@ import type { ResolvedStep } from "./types";
 
 interface StepStageProps {
   resolved: ResolvedStep;
+  videoSummary?: ReactNode;
   initialQuizProgress?: StepQuizProgress | null;
   onVideoEnded?: () => void;
   onQuizComplete?: (result: { correct: number; total: number }) => void;
@@ -19,6 +21,7 @@ interface StepStageProps {
 /** Palco do step: escolhe o componente pela `toolRef` e entrega o conteúdo vindo de `PlanTask.content.tools`. */
 export function StepStage({
   resolved,
+  videoSummary,
   initialQuizProgress,
   onVideoEnded,
   onQuizComplete,
@@ -27,7 +30,14 @@ export function StepStage({
 }: StepStageProps) {
   switch (resolved.toolRef) {
     case "video":
-      return <VideoToolPlayer key={resolved.step.id} video={resolved.tool} onEnded={onVideoEnded} />;
+      return (
+        <VideoToolPlayer
+          key={resolved.step.id}
+          video={resolved.tool}
+          stepSummary={videoSummary}
+          onEnded={onVideoEnded}
+        />
+      );
     case "concept_explainer":
       return <ConceptExplainer explainer={resolved.tool} />;
     case "interactive_lab":

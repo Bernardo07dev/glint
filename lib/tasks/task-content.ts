@@ -72,7 +72,6 @@ export const SessionStepSchema = z.object({
   toolRef: ToolIdSchema,
   title: z.string().min(1),
   objective: z.string().min(1),
-  walkthrough: z.array(z.string().min(1)).min(1),
   deliverable: z.string().min(1),
 });
 

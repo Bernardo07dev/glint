@@ -14,6 +14,7 @@ import {
   ArrowUpRightFromSquare,
   ChevronDown,
   Globe,
+  LayoutSideContentLeft,
   Plus,
   Xmark,
 } from "@gravity-ui/icons";
@@ -26,12 +27,12 @@ const QUICK_PROMPTS: Record<ToolId, string[]> = {
   video: [
     "Resuma a ideia principal deste vídeo",
     "Me dê um exemplo prático desse trecho",
-    "Como executo o próximo item do roteiro?",
+    "Como alcanço a meta deste passo?",
   ],
   concept_explainer: [
     "Explique esse conceito de um jeito mais simples",
     "Mostre um exemplo prático a mais",
-    "Me ajude no entregável deste passo",
+    "Me ajude a alcançar a meta deste passo",
   ],
   interactive_lab: [
     "Explique o que este visual mostra",
@@ -119,9 +120,7 @@ interface BeeHelperPanelProps {
   planId: string;
   taskKey: string;
   stepId: string;
-  totalWalkthrough: number;
   toolRef: ToolId;
-  checkedWalkthroughIndices: number[];
   quizState?: LiveQuizState;
   messages: BeeMessage[];
   onMessagesChange: Dispatch<SetStateAction<BeeMessage[]>>;
@@ -133,9 +132,7 @@ export function BeeHelperPanel({
   planId,
   taskKey,
   stepId,
-  totalWalkthrough,
   toolRef,
-  checkedWalkthroughIndices,
   quizState,
   messages,
   onMessagesChange,
@@ -216,7 +213,6 @@ export function BeeHelperPanel({
             messages: historyForApi,
             liveStepContext: {
               currentStepId: stepId,
-              checkedWalkthroughIndices,
               quizState:
                 toolRef === "active_recall_quiz" ? quizState : undefined,
             },
@@ -317,7 +313,7 @@ export function BeeHelperPanel({
 
   const panelBody = (
     <>
-      {/* Barra superior: Nova conversa + indicador circular de step à esquerda | Fechar (se flutuante) à direita */}
+      {/* Barra superior: Nova conversa à esquerda | Fechar (se flutuante) à direita */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-2 lg:px-6">
         <div className="flex items-center gap-2.5">
           <button
@@ -333,51 +329,21 @@ export function BeeHelperPanel({
             <Plus className="size-3 shrink-0" />
             <span>Nova conversa</span>
           </button>
-
-          {(() => {
-            const completed = checkedWalkthroughIndices.length;
-            const pct =
-              totalWalkthrough > 0
-                ? Math.round((completed / totalWalkthrough) * 100)
-                : 0;
-            const ringColor =
-              totalWalkthrough > 0 && completed === totalWalkthrough
-                ? "#95E1B0"
-                : "#5B8DEF";
-            return (
-              <div
-                className="inline-flex items-center gap-1.5 text-[0.75rem] font-medium tabular-nums text-[#646B82]"
-                title={`${completed} de ${totalWalkthrough} itens do roteiro concluídos`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="relative flex size-4 items-center justify-center rounded-full"
-                  style={{
-                    background: `conic-gradient(${ringColor} ${pct}%, #E5E0D5 0)`,
-                  }}
-                >
-                  <span
-                    className={`size-2.5 rounded-full ${
-                      embedded ? "bg-white" : "bg-[#FFFDF8]"
-                    }`}
-                  />
-                </span>
-                <span>
-                  Roteiro {completed}/{totalWalkthrough}
-                </span>
-              </div>
-            );
-          })()}
         </div>
 
-        {onClose && !embedded && (
+        {onClose && (
           <button
             type="button"
-            aria-label="Fechar painel da Bee"
+            aria-label={embedded ? "Recolher Bee IA" : "Fechar painel da Bee"}
+            title={embedded ? "Recolher Bee IA" : "Fechar painel da Bee"}
             onClick={onClose}
             className="flex size-7 items-center justify-center rounded-lg text-[#646B82] transition-colors hover:bg-[#F3EFE6] hover:text-[#2D3142] cursor-pointer"
           >
-            <Xmark className="size-4" />
+            {embedded ? (
+              <LayoutSideContentLeft className="size-4" />
+            ) : (
+              <Xmark className="size-4" />
+            )}
           </button>
         )}
       </div>
@@ -395,7 +361,7 @@ export function BeeHelperPanel({
                 Ficou alguma dúvida neste passo?
               </h3>
               <p className="text-[13px] leading-relaxed text-[#646B82]">
-                A Bee conhece seu plano, o conteúdo ao lado e em qual item do roteiro você está.
+                A Bee conhece seu plano, o objetivo deste passo e o conteúdo ao lado.
               </p>
             </div>
 

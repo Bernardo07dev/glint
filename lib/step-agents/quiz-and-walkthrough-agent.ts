@@ -43,14 +43,13 @@ const RecallQuizLlmSchema = z.object({
     .max(5),
 });
 
-const WalkthroughSynthesisLlmSchema = z.object({
+const StepsSynthesisLlmSchema = z.object({
   steps: z
     .array(
       z.object({
         stepId: z.string().min(1),
         title: z.string().min(1),
         objective: z.string().min(1),
-        walkthrough: z.array(z.string().min(1)).min(2).max(4),
         deliverable: z.string().min(1),
       }),
     )
@@ -211,31 +210,31 @@ export async function runQuizAndWalkthroughAgent({
     )
     .join("\n");
 
-  const quizSummaryForWalkthrough = activeRecallQuiz
+  const quizSummaryForSteps = activeRecallQuiz
     ? `\n\n[TOOL: active_recall_quiz]\nQuantidade de perguntas geradas: ${activeRecallQuiz.questions.length}`
     : "";
 
-  const { output: walkthroughOutput } = await generateText({
+  const { output: stepsOutput } = await generateText({
     model: models.fast,
     output: Output.object({
-      schema: WalkthroughSynthesisLlmSchema,
-      name: "SessionStepsWalkthrough",
+      schema: StepsSynthesisLlmSchema,
+      name: "SessionStepsGoals",
       description:
-        "Walkthrough passo a passo e deliverable de cada step ancorados nos insumos reais das tools.",
+        "Título, objetivo claro e entregável concreto de cada step ancorados nos insumos reais das tools.",
     }),
     system: `${BASE_SYSTEM_PROMPT}
 
-Você está na síntese final (Tool -> Walkthrough) de uma sessão do Glint.
-Para CADA step listado no blueprint abaixo, gere title, objective, walkthrough (2 a 4 passos acionáveis) e deliverable concreto.
+Você está na síntese final de uma sessão do Glint.
+Para CADA step listado no blueprint abaixo, gere title, objective e deliverable concreto (o que o aluno precisa alcançar neste passo).
 
 Regras obrigatórias:
 1. Mantenha o mesmo "stepId" de cada item do blueprint.
-2. Ancore o "walkthrough" nos materiais REAIS já resolvidos:
-   - Se a tool for "video": cite explicitamente os timestamps reais (ex.: "Inicie em 01:15...", "Em 04:00 repare em...") e os keyMoments.
-   - Se a tool for "concept_explainer": cite seções, diagramas Mermaid ou tabelas comparativas reais do guia e oriente como aplicar na prática.
-   - Se a tool for "interactive_lab": oriente o aluno a explorar o visual etapa por etapa (avançar, tocar nos pontos da cena) e diga o que observar, sem inventar elementos que não estejam no resumo do visual.
-   - Se a tool for "active_recall_quiz": oriente o aluno a responder às ${activeRecallQuiz?.questions.length ?? "várias"} perguntas sem consultar o material e revisar as justificativas.
-3. "deliverable" deve ser um resultado verificável em 1 frase curta.
+2. Ancore o "objective" e o "deliverable" nos materiais REAIS já resolvidos:
+   - Se a tool for "video": explique o foco do trecho recortado (${resolvedTools.video ? `${formatMmSs(resolvedTools.video.watchStartSeconds)} até ${formatMmSs(resolvedTools.video.watchEndSeconds)}` : "vídeo"}) e o que o aluno deve compreender ao assistir.
+   - Se a tool for "concept_explainer": conecte o objetivo com os conceitos e exemplos reais do guia.
+   - Se a tool for "interactive_lab": conecte o objetivo ao que o visual interativo demonstra, sem inventar elementos fora do resumo.
+   - Se a tool for "active_recall_quiz": defina o objetivo de validar a fixação nas ${activeRecallQuiz?.questions.length ?? "várias"} questões práticas.
+3. "deliverable" deve descrever em 1 frase curta e verificável o que o aluno precisa alcançar ao concluir este passo.
 4. Zero pontos de exclamação.`,
     prompt: `Sessão: "${context.title}"
 Por que importa: ${context.whyItMatters}
@@ -245,13 +244,13 @@ Blueprint dos steps:
 ${plannedStepsSummary}
 
 Insumos reais resolvidos:
-${toolsContext}${quizSummaryForWalkthrough}`,
+${toolsContext}${quizSummaryForSteps}`,
   });
 
   const synthesizedSteps: SessionStepData[] = stepsPlan.steps.map((planned) => {
     const match =
-      walkthroughOutput.steps.find((s) => s.stepId === planned.stepId) ??
-      walkthroughOutput.steps[planned.order - 1];
+      stepsOutput.steps.find((s) => s.stepId === planned.stepId) ??
+      stepsOutput.steps[planned.order - 1];
 
     return SessionStepSchema.parse({
       id: planned.stepId,
@@ -261,8 +260,6 @@ ${toolsContext}${quizSummaryForWalkthrough}`,
       toolRef: planned.tool,
       title: match?.title?.trim() || planned.goal,
       objective: match?.objective?.trim() || planned.goal,
-      walkthrough:
-        match?.walkthrough?.map((w) => w.trim()).filter(Boolean) ?? [planned.goal],
       deliverable: match?.deliverable?.trim() || context.whyItMatters,
     });
   });

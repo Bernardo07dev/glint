@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import { ChevronDown, CircleCheck, Pause, Play } from "@gravity-ui/icons";
 import type { VideoToolData } from "./types";
@@ -71,9 +72,11 @@ function formatTime(totalSeconds: number): string {
 
 export function VideoToolPlayer({
   video,
+  stepSummary,
   onEnded,
 }: {
   video: VideoToolData;
+  stepSummary?: ReactNode;
   onEnded?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -123,10 +126,14 @@ export function VideoToolPlayer({
     endedRef.current = false;
     let mounted = true;
     let interval: ReturnType<typeof setInterval> | null = null;
+    const container = containerRef.current;
 
     loadYouTubeApi().then(() => {
       if (!mounted || !containerRef.current || !window.YT?.Player) return;
-      playerRef.current = new window.YT.Player(containerRef.current, {
+      // O YouTube substitui o elemento alvo por um iframe: usa um nó próprio para não trocar um nó gerenciado pelo React
+      const mountEl = document.createElement("div");
+      containerRef.current.replaceChildren(mountEl);
+      playerRef.current = new window.YT.Player(mountEl, {
         host: "https://www.youtube-nocookie.com",
         videoId: video.videoId,
         width: "100%",
@@ -177,6 +184,7 @@ export function VideoToolPlayer({
         playerRef.current.destroy();
       }
       playerRef.current = null;
+      container?.replaceChildren();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video.videoId]);
@@ -204,16 +212,9 @@ export function VideoToolPlayer({
 
   return (
     <section className="space-y-4 sm:space-y-5">
-      {/* Player principal (edge-to-edge 16:9 no mobile como no YouTube) */}
-      <div className="mx-auto w-full max-w-3xl overflow-hidden bg-[#1F2330] sm:rounded-2xl sm:border sm:border-[#2D3142]/10 sm:shadow-xs">
-        <div className="relative h-0 w-full pb-[56.25%] [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0">
-          <div className="absolute inset-0 h-full w-full" ref={containerRef} />
-        </div>
-      </div>
-
-      <div className="space-y-5 px-4 sm:px-0">
-      {/* Cabeçalho do vídeo + trecho */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Resumo do passo + cabeçalho do vídeo e trecho, acima do player */}
+      <div className="mx-auto w-full max-w-3xl space-y-3 px-4 pt-4 sm:px-0 sm:pt-0">
+        {stepSummary}
         <div className="min-w-0 space-y-1">
           <h3 className="font-display text-base sm:text-lg font-medium leading-snug text-[#2D3142]">
             {video.title}
@@ -226,8 +227,18 @@ export function VideoToolPlayer({
             </span>
           </div>
         </div>
+      </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+      {/* Player principal (edge-to-edge 16:9 no mobile como no YouTube) */}
+      <div className="mx-auto w-full max-w-3xl overflow-hidden bg-[#1F2330] sm:rounded-2xl sm:border sm:border-[#2D3142]/10 sm:shadow-xs">
+        <div className="relative h-0 w-full pb-[56.25%] [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0">
+          <div className="absolute inset-0 h-full w-full" ref={containerRef} />
+        </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-3xl space-y-5 px-4 sm:px-0">
+      {/* Ações do vídeo */}
+      <div className="flex flex-wrap items-center gap-2">
           {video.transcriptSummary && (
             <button
               type="button"
@@ -272,7 +283,6 @@ export function VideoToolPlayer({
               )}
             </button>
           )}
-        </div>
       </div>
 
       {/* Descrição expandível */}

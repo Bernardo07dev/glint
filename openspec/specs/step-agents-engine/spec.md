@@ -35,9 +35,9 @@ O `runConceptExplainerStepAgent` (`lib/step-agents/concept-explainer-agent.ts`) 
 - **WHEN** `/v2/search` retorna 0 resultados ou sofre timeout
 - **THEN** o agente registra aviso em log e sintetiza o guia completo com conhecimento próprio do modelo sem quebrar a geração da task e sem inventar URLs em `sources`.
 
-### Requirement: Quiz Dinâmico e Síntese Final `Tool → Walkthrough`
-O `runQuizAndWalkthroughAgent` (`lib/step-agents/quiz-and-walkthrough-agent.ts`) MUST ser executado somente após a resolução de `video`, `concept_explainer` e `interactive_lab` (o lab entra apenas como `title` + `summary`), gerando de 2 a 5 questões dinâmicas em `active_recall_quiz` (com `correctOptionId` existente em `options` e explicações por alternativa), sintetizando o `walkthrough` de cada step ancorado nos timestamps e seções reais e validando o payload completo com `TaskContentSchema`.
+### Requirement: Quiz Dinâmico e Síntese Final de Objetivos e Metas
+O `runQuizAndWalkthroughAgent` (`lib/step-agents/quiz-and-walkthrough-agent.ts`) MUST ser executado somente após a resolução de `video`, `concept_explainer` e `interactive_lab` (o lab entra apenas como `title` + `summary`), gerando de 2 a 5 questões dinâmicas em `active_recall_quiz` (com `correctOptionId` existente em `options` e explicações por alternativa), sintetizando `title`, `objective` e `deliverable` de cada step ancorados nos insumos reais e validando o payload completo com `TaskContentSchema`.
 
 #### Scenario: Montagem final da sessão após resolução paralela das tools
 - **WHEN** `runEnrichTaskPipeline` conclui `runVideoStepAgent`, `runConceptExplainerStepAgent` e `runInteractiveLabAgent` em paralelo
-- **THEN** `runQuizAndWalkthroughAgent` gera o quiz e os roteiros citando os minutos reais do vídeo e as seções do guia, valida o resultado em `TaskContentSchema.parse` e calcula `jevAlignmentScore` via `checkWithJev`.
+- **THEN** `runQuizAndWalkthroughAgent` gera o quiz e define objetivo e entregável de cada step ancorados nos materiais reais, valida o resultado em `TaskContentSchema.parse` e calcula `jevAlignmentScore` via `checkWithJev`.

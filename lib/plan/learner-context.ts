@@ -90,22 +90,16 @@ export async function rebuildLearnerContext(userId: string): Promise<void> {
 
     let totalEstimatedMin = 0;
     let totalActualSec = 0;
-    let totalChecklistDone = 0;
-    let totalChecklistMax = 0;
     let totalQuizCorrect = 0;
     let totalQuizQuestions = 0;
     const recentSessionLines: string[] = [];
 
     for (const task of plan.tasks) {
       let taskSec = 0;
-      let taskChecked = 0;
-      let taskTotalItems = 0;
       let taskQuizTag = "";
 
       for (const sp of task.stepProgress) {
         taskSec += sp.timeSpentSeconds;
-        taskChecked += sp.checkedItems.length;
-        taskTotalItems += sp.totalChecklistItems;
 
         if (sp.toolType === "active_recall_quiz" && sp.quizData) {
           const parsedQuiz = parseStepQuizProgress(sp.quizData);
@@ -121,12 +115,10 @@ export async function rebuildLearnerContext(userId: string): Promise<void> {
         totalEstimatedMin += task.durationMinutes;
         totalActualSec += taskSec;
       }
-      totalChecklistDone += taskChecked;
-      totalChecklistMax += taskTotalItems;
 
       const spentMin = (taskSec / 60).toFixed(1);
       recentSessionLines.push(
-        `- Sessão #${task.order} "${task.title}" (${task.status}): tempo real ${spentMin}m/${task.durationMinutes}m est. | checklist ${taskChecked}/${taskTotalItems}${taskQuizTag}${
+        `- Sessão #${task.order} "${task.title}" (${task.status}): tempo real ${spentMin}m/${task.durationMinutes}m est.${taskQuizTag}${
           task.difficultyRating ? ` | dificuldade: ${task.difficultyRating}` : ""
         }${task.userNotes ? ` | nota: "${task.userNotes}"` : ""}`,
       );
@@ -137,12 +129,6 @@ export async function rebuildLearnerContext(userId: string): Promise<void> {
       const actualMin = Math.round(totalActualSec / 60);
       telemetryLines.push(
         `- Ritmo real acumulado: ${actualMin} min reais vs. ${totalEstimatedMin} min estimados`,
-      );
-    }
-    if (totalChecklistMax > 0) {
-      const pct = Math.round((totalChecklistDone / totalChecklistMax) * 100);
-      telemetryLines.push(
-        `- Aderência aos checklists práticos: ${totalChecklistDone}/${totalChecklistMax} (${pct}%)`,
       );
     }
     if (totalQuizQuestions > 0) {

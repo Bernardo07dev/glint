@@ -29,7 +29,6 @@ const TOOL_LABELS: Record<string, { label: string; icon: typeof Video }> = {
   interactive_lab: { label: "Visual interativo", icon: Flask },
   active_recall_quiz: { label: "Quiz de fixação", icon: ListCheck },
   youtube_video: { label: "Vídeo guiado", icon: Video },
-  practice_checklist: { label: "Checklist prática", icon: ListCheck },
   code_sandbox: { label: "Prática em código", icon: Code },
   markdown_math: { label: "Notas & fórmulas", icon: BookOpen },
 };

@@ -40,9 +40,17 @@ export function PlanTrail({
 }: PlanTrailProps) {
   const [criteriaOpen, setCriteriaOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const currentTaskId = weeks
-    .flatMap((w) => w.tasks)
-    .find((t) => getTaskStatus(t) !== "completed")?.taskId;
+  const allTasks = weeks.flatMap((w) => w.tasks);
+  const totalTasks = allTasks.length;
+  const completedTasks = allTasks.filter(
+    (t) => getTaskStatus(t) === "completed",
+  ).length;
+  const remainingTasks = Math.max(0, totalTasks - completedTasks);
+  const progressPct =
+    totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const currentTaskId = allTasks.find(
+    (t) => getTaskStatus(t) !== "completed",
+  )?.taskId;
 
   return (
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 pt-6 sm:pt-9 space-y-8">
@@ -191,6 +199,48 @@ export function PlanTrail({
                 ))}
               </ul>
             )}
+          </div>
+        )}
+
+        {totalTasks > 0 && (
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+              <div className="flex items-center gap-2 text-[#646B82]">
+                <span className="font-semibold text-[#2D3142]">
+                  {completedTasks} de {totalTasks}{" "}
+                  {totalTasks === 1 ? "sessão" : "sessões"}
+                </span>
+                <span aria-hidden="true" className="text-[#646B82]/50">
+                  ·
+                </span>
+                <span>
+                  {remainingTasks === 0
+                    ? "Plano concluído"
+                    : remainingTasks === 1
+                      ? "Falta 1 sessão"
+                      : `Faltam ${remainingTasks} sessões`}
+                </span>
+              </div>
+              <span className="font-semibold text-[#2D3142]">
+                {progressPct}%
+              </span>
+            </div>
+
+            <div
+              role="progressbar"
+              aria-label="Progresso do plano"
+              aria-valuemin={0}
+              aria-valuemax={totalTasks}
+              aria-valuenow={completedTasks}
+              className="h-2 w-full overflow-hidden rounded-full bg-[#F3EFE6]"
+            >
+              <div
+                className={`h-full rounded-full transition-[width] duration-500 ease-out ${
+                  remainingTasks === 0 ? "bg-[#95E1B0]" : "bg-[#5B8DEF]"
+                }`}
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
         )}
       </header>

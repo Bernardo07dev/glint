@@ -25,7 +25,6 @@ import {
   recordQuizAnswerAction,
   recordStepProgressAction,
   selectStepAction,
-  updateStepChecklistAction,
 } from "@/app/actions/session";
 import { WaitingFrontTapAnimation } from "@/app/components/animations";
 import { MascotBee } from "@/app/components/mascot-bee";
@@ -73,7 +72,6 @@ const DIFFICULTY_OPTIONS: Array<{
 ];
 
 const INACTIVITY_CAP_MS = 3 * 60 * 1000;
-const CHECKLIST_DEBOUNCE_MS = 350;
 const ENRICHMENT_POLL_INTERVAL_MS = 3000;
 
 export function TaskSessionClient({
@@ -118,17 +116,6 @@ export function TaskSessionClient({
   }, [steps, initialCurrentStepId, initialCompletedSteps]);
 
   const [stepIndex, setStepIndex] = useState(initialStepIndex);
-  const [checkedByStep, setCheckedByStep] = useState<Record<string, number[]>>(
-    () => {
-      const map: Record<string, number[]> = {};
-      for (const item of initialStepProgress) {
-        map[item.stepId] = Array.isArray(item.checkedItems)
-          ? [...item.checkedItems].sort((a, b) => a - b)
-          : [];
-      }
-      return map;
-    },
-  );
   const [quizProgressByStep, setQuizProgressByStep] = useState<
     Record<string, StepQuizProgress | null>
   >(() => {
@@ -153,8 +140,7 @@ export function TaskSessionClient({
   const [isSaving, startSaving] = useTransition();
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Refs para debounce idempotente do checklist e timer de tempo real por step
-  const checklistTimerByStepRef = useRef<Record<string, number>>({});
+  // Refs para timer de tempo real por step
   const elapsedSecondsRef = useRef<number>(0);
   const lastActivityAtRef = useRef<number>(Date.now());
   const currentStepId = steps[stepIndex]?.step.id ?? null;
@@ -231,14 +217,6 @@ export function TaskSessionClient({
     };
   }, [currentStepId, finished, planId, taskKey, consumeElapsedSeconds]);
 
-  // Limpa timers de debounce ao desmontar
-  useEffect(() => {
-    const timers = checklistTimerByStepRef.current;
-    return () => {
-      Object.values(timers).forEach((id) => window.clearTimeout(id));
-    };
-  }, []);
-
   // Polling leve quando a sessão já abriu em GENERATING (ex.: usuário saiu e voltou)
   useEffect(() => {
     if (content || isEnriching || enrichmentStatus !== "GENERATING") return;
@@ -259,13 +237,10 @@ export function TaskSessionClient({
         if (res.enrichmentStatus === "READY" && res.content) {
           setContent(res.content);
           if (res.stepProgress) {
-            const nextChecked: Record<string, number[]> = {};
             const nextQuiz: Record<string, StepQuizProgress | null> = {};
             for (const item of res.stepProgress) {
-              nextChecked[item.stepId] = item.checkedItems;
               if (item.quizData) nextQuiz[item.stepId] = item.quizData;
             }
-            setCheckedByStep(nextChecked);
             setQuizProgressByStep(nextQuiz);
           }
           setEnrichmentStatus("READY");
@@ -306,24 +281,9 @@ export function TaskSessionClient({
   }, [content, isEnriching, enrichmentStatus, planId, taskKey, router]);
 
   const isStepReadyToAdvance = useCallback(
-    (idx: number): { ready: boolean; reason?: "checklist" | "quiz"; message?: string } => {
+    (idx: number): { ready: boolean; reason?: "quiz"; message?: string } => {
       const target = steps[idx];
       if (!target) return { ready: false };
-
-      const totalChecklist = target.step.walkthrough.length;
-      const checkedCount = (checkedByStep[target.step.id] ?? []).length;
-
-      if (totalChecklist > 0 && checkedCount < totalChecklist) {
-        const remaining = totalChecklist - checkedCount;
-        return {
-          ready: false,
-          reason: "checklist",
-          message:
-            remaining === 1
-              ? "Falta marcar 1 item do Passo a Passo antes de avançar."
-              : `Marque os ${remaining} itens restantes do Passo a Passo antes de avançar.`,
-        };
-      }
 
       if (target.step.toolRef === "active_recall_quiz") {
         const qProgress = quizProgressByStep[target.step.id];
@@ -339,47 +299,7 @@ export function TaskSessionClient({
 
       return { ready: true };
     },
-    [steps, checkedByStep, quizProgressByStep],
-  );
-
-  const handleToggleChecklistItem = useCallback(
-    (itemIndex: number) => {
-      const current = steps[stepIndex];
-      if (!current) return;
-      const stepId = current.step.id;
-
-      setCheckedByStep((prev) => {
-        const set = new Set(prev[stepId] ?? []);
-        if (set.has(itemIndex)) set.delete(itemIndex);
-        else set.add(itemIndex);
-        const nextChecked = Array.from(set).sort((a, b) => a - b);
-
-        if (
-          nextChecked.length >= current.step.walkthrough.length &&
-          gateNotice?.type === "checklist"
-        ) {
-          setGateNotice(null);
-        }
-
-        // Debounce / Coalescing idempotente: envia sempre o array completo `nextChecked`
-        const existingTimer = checklistTimerByStepRef.current[stepId];
-        if (existingTimer) {
-          window.clearTimeout(existingTimer);
-        }
-        checklistTimerByStepRef.current[stepId] = window.setTimeout(() => {
-          delete checklistTimerByStepRef.current[stepId];
-          void updateStepChecklistAction({
-            planId,
-            taskIdentifier: taskKey,
-            stepId,
-            checkedItems: nextChecked,
-          });
-        }, CHECKLIST_DEBOUNCE_MS);
-
-        return { ...prev, [stepId]: nextChecked };
-      });
-    },
-    [steps, stepIndex, gateNotice, planId, taskKey],
+    [steps, quizProgressByStep],
   );
 
   const handleQuizProgressChange = useCallback(
@@ -466,13 +386,10 @@ export function TaskSessionClient({
     if (res.success && res.content) {
       setContent(res.content);
       if (res.stepProgress) {
-        const nextChecked: Record<string, number[]> = {};
         const nextQuiz: Record<string, StepQuizProgress | null> = {};
         for (const item of res.stepProgress) {
-          nextChecked[item.stepId] = item.checkedItems;
           if (item.quizData) nextQuiz[item.stepId] = item.quizData;
         }
-        setCheckedByStep(nextChecked);
         setQuizProgressByStep(nextQuiz);
       }
       setEnrichmentStatus("READY");
@@ -501,15 +418,8 @@ export function TaskSessionClient({
       return;
     }
 
-    const pendingTimer = checklistTimerByStepRef.current[current.step.id];
-    if (pendingTimer) {
-      window.clearTimeout(pendingTimer);
-      delete checklistTimerByStepRef.current[current.step.id];
-    }
-
     const nextStep = steps[stepIndex + 1];
     const elapsed = consumeElapsedSeconds();
-    const currentChecked = checkedByStep[current.step.id] ?? [];
     const currentQuiz = quizProgressByStep[current.step.id] ?? null;
 
     void recordStepProgressAction({
@@ -518,7 +428,6 @@ export function TaskSessionClient({
       stepId: current.step.id,
       nextStepId: nextStep?.step.id,
       elapsedSeconds: elapsed,
-      checkedItems: currentChecked,
       quizProgress: currentQuiz,
     });
 
@@ -564,8 +473,6 @@ export function TaskSessionClient({
         step={resolved.step}
         stepIndex={stepIndex}
         totalSteps={steps.length}
-        checkedIndices={checkedByStep[resolved.step.id] ?? []}
-        onToggleChecklistItem={handleToggleChecklistItem}
         gateNotice={gateNotice}
         quizState={quizState}
         onSelectStep={handleSelectStep}
@@ -580,12 +487,15 @@ export function TaskSessionClient({
         }
         nextPrimary={currentGate.ready}
       >
-        <StepStage
-          resolved={resolved}
-          initialQuizProgress={quizProgressByStep[resolved.step.id] ?? null}
-          onQuizStateChange={setQuizState}
-          onQuizProgressChange={handleQuizProgressChange}
-        />
+        {(videoSummary) => (
+          <StepStage
+            resolved={resolved}
+            videoSummary={videoSummary}
+            initialQuizProgress={quizProgressByStep[resolved.step.id] ?? null}
+            onQuizStateChange={setQuizState}
+            onQuizProgressChange={handleQuizProgressChange}
+          />
+        )}
       </SessionStep>
     );
   }

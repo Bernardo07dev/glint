@@ -68,30 +68,21 @@ function removeStep(stepsPlan: StepsPlan, stepId: string): StepsPlan {
   };
 }
 
-export interface RunEnrichTaskPipelineOptions {
-  onBlueprintReady?: (stepsPlan: StepsPlan) => Promise<void> | void;
-}
-
 export interface RunEnrichTaskPipelineResult {
-  stepsPlan: StepsPlan;
   content: TaskContent;
   jevAlignmentScore: number;
 }
 
 /**
  * Pure 3-stage JIT pipeline for enriching a single `PlanTask`:
- * 1. Blueprint (`stepsPlan`)
+ * 1. Blueprint (`stepsPlan` in memory)
  * 2. Parallel tool resolution (`video` + `concept_explainer` + `interactive_lab`)
- * 3. Quiz generation + `Tool -> Walkthrough` synthesis + Jev alignment score
+ * 3. Quiz generation + Step goals synthesis + Jev alignment score
  */
 export async function runEnrichTaskPipeline(
   context: StepAgentTaskContext,
-  options?: RunEnrichTaskPipelineOptions,
 ): Promise<RunEnrichTaskPipelineResult> {
   const stepsPlan = await runBlueprintAgent(context);
-  if (options?.onBlueprintReady) {
-    await options.onBlueprintReady(stepsPlan);
-  }
 
   const videoStep = stepsPlan.steps.find((s) => s.tool === "video");
   const explainerStep = stepsPlan.steps.find(
@@ -121,7 +112,6 @@ export async function runEnrichTaskPipeline(
   });
 
   return {
-    stepsPlan: finalPlan,
     content: taskContent,
     jevAlignmentScore,
   };

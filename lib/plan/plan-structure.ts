@@ -1,11 +1,8 @@
-import type { TaskContent } from "@/lib/tasks/task-content";
-
 export type TaskStatus = "pending" | "in_progress" | "completed";
 export type DifficultyFeedback = "easy" | "just_right" | "hard";
 
 export interface PlanTaskExecution {
   status?: TaskStatus;
-  completedSteps?: number[];
   completedAt?: string | null;
   difficultyFeedback?: DifficultyFeedback | null;
 }
@@ -38,7 +35,6 @@ export interface PlanTask extends PlanTaskExecution {
     searchQueryUsed?: string;
     jevAlignmentScore?: number | null;
   };
-  content?: TaskContent | null;
 }
 
 export interface RoutineSlot {
@@ -249,9 +245,6 @@ export function isTaskUnlockedForDate(task: PlanTask, todayIso: string): boolean
 
 export function isTaskEnriched(task: PlanTask): boolean {
   const status = task.backgroundWorker?.enrichmentStatus;
-  if (!status) {
-    return Boolean(task.content && (task.content.steps?.length ?? 0) > 0);
-  }
   return status === "completed";
 }
 

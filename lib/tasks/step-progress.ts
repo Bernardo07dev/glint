@@ -40,8 +40,6 @@ export interface ClientStepProgressItem {
   title: string;
   estimatedMinutes: number;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
-  totalChecklistItems: number;
-  checkedItems: number[];
   timeSpentSeconds: number;
   quizData: StepQuizProgress | null;
 }
@@ -65,8 +63,6 @@ export function serializeStepProgress(
       title: row.title,
       estimatedMinutes: row.estimatedMinutes,
       status: row.status,
-      totalChecklistItems: row.totalChecklistItems,
-      checkedItems: Array.isArray(row.checkedItems) ? row.checkedItems : [],
       timeSpentSeconds: row.timeSpentSeconds,
       quizData: parseStepQuizProgress(row.quizData),
     }));
@@ -82,12 +78,6 @@ export function buildInitialStepProgressCreateManyInput(
 
   return sortedSteps.map((step, idx) => {
     const isCompleted = completedSet.has(step.id);
-    const totalChecklistItems = step.walkthrough.length;
-    const allIndices = Array.from(
-      { length: totalChecklistItems },
-      (_, i) => i,
-    );
-
     const isQuiz = step.toolRef === "active_recall_quiz";
     const quizQuestions = content.tools.active_recall_quiz?.questions ?? [];
 
@@ -119,8 +109,6 @@ export function buildInitialStepProgressCreateManyInput(
       title: step.title,
       estimatedMinutes: Math.max(1, Math.round(step.estimatedMinutes)),
       status: isCompleted ? "COMPLETED" : "PENDING",
-      totalChecklistItems,
-      checkedItems: isCompleted ? allIndices : [],
       timeSpentSeconds: 0,
       completedAt: isCompleted ? new Date() : null,
       quizData: completedQuizData

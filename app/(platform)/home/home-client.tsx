@@ -66,20 +66,22 @@ export function HomeClient({
       <div className="max-w-[1120px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 lg:gap-8 items-start">
         {/* Coluna Esquerda */}
-        <div className="space-y-6 sm:space-y-8 min-w-0">
+        <div className="space-y-3 sm:space-y-8 min-w-0">
           {inCreationPlan && (
-            <div className="rounded-2xl bg-[#E8F0FE]/70 border border-[#5B8DEF]/25 px-3.5 py-2.5 flex items-center justify-between gap-3">
-              <p className="text-[11.5px] sm:text-[12.5px] text-[#2D3142] truncate">
-                Você tem um plano esperando sua entrevista:{" "}
-                <strong className="font-semibold">{inCreationPlan.rawInput}</strong>
-              </p>
-              <Link
-                href={`/criacao-plano/${inCreationPlan.id}`}
-                className="inline-flex items-center gap-1 text-[11.5px] sm:text-[12.5px] font-semibold text-[#5B8DEF] hover:underline shrink-0 cursor-pointer"
-              >
-                <span>Continuar</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
+            <div className="-mx-4 -mt-5 bg-[#F3EFE6] px-4 pt-4 pb-1 sm:mx-0 sm:mt-0 sm:bg-transparent sm:p-0">
+              <div className="rounded-2xl bg-[#E8F0FE]/85 sm:bg-[#E8F0FE]/70 border border-[#5B8DEF]/25 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <p className="text-[11.5px] sm:text-[12.5px] text-[#2D3142] truncate">
+                  Você tem um plano esperando sua entrevista:{" "}
+                  <strong className="font-semibold">{inCreationPlan.rawInput}</strong>
+                </p>
+                <Link
+                  href={`/criacao-plano/${inCreationPlan.id}`}
+                  className="inline-flex items-center gap-1 text-[11.5px] sm:text-[12.5px] font-semibold text-[#5B8DEF] hover:underline shrink-0 cursor-pointer"
+                >
+                  <span>Continuar</span>
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              </div>
             </div>
           )}
 
@@ -87,6 +89,7 @@ export function HomeClient({
             weeks={weeks}
             todayIso={todayIso}
             sessionsByDate={sessionsByDate}
+            hasTopBanner={Boolean(inCreationPlan)}
           />
 
           <div className="space-y-3">
