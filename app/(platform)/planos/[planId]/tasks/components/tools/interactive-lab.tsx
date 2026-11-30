@@ -50,28 +50,29 @@ export function InteractiveLab({ lab }: { lab: InteractiveLabData }) {
 
   return (
     <article className="space-y-4">
-      <header className="flex items-center gap-2.5 border-b border-[#2D3142]/8 pb-4">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#E8F0FE] text-[#5B8DEF]">
-          <Flask className="size-4" />
-        </span>
-        <h3 className="font-display text-lg sm:text-xl font-medium leading-snug text-[#2D3142]">
-          {lab.title}
-        </h3>
+      <header className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-[#E8F0FE] text-[#5B8DEF]">
+            <Flask className="size-3.5" />
+          </span>
+          <h3 className="font-display text-base sm:text-lg font-medium leading-snug text-[#2D3142]">
+            {lab.title}
+          </h3>
+        </div>
+        <p className="text-xs sm:text-[13px] leading-relaxed text-[#646B82]">
+          {lab.summary}
+        </p>
       </header>
 
-      <p className="max-w-[78ch] text-sm text-[#2D3142]/80">{lab.summary}</p>
-
-      <div className="overflow-hidden rounded-2xl border border-[#2D3142]/10 bg-[#FFFFFF]">
-        <iframe
-          ref={iframeRef}
-          sandbox="allow-scripts"
-          referrerPolicy="no-referrer"
-          title={lab.title}
-          srcDoc={srcDoc}
-          className="block w-full border-0"
-          style={{ height }}
-        />
-      </div>
+      <iframe
+        ref={iframeRef}
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        title={lab.title}
+        srcDoc={srcDoc}
+        className="block w-full border-0 bg-transparent"
+        style={{ height }}
+      />
     </article>
   );
 }

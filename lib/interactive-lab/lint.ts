@@ -54,6 +54,60 @@ const SATURATED_FILL_CLASSES = new Set([
 ]);
 const ALLOWED_SVG_PAINT_VALUES = new Set(["none", "transparent", "currentcolor"]);
 
+const VOID_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
+
+/**
+ * Conta quantos elementos filhos diretos `<div class="g-root">` possui (ignorando `<script>`).
+ */
+function countRootDirectChildren(markupOnly: string): number {
+  const withoutComments = markupOnly.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const rootMatch = withoutComments.match(/^<div\s+class="g-root[\s">][^>]*>/i);
+  if (!rootMatch) return 0;
+
+  const inner = withoutComments
+    .slice(rootMatch[0].length)
+    .replace(/<\/div\s*>\s*$/i, "");
+
+  let depth = 0;
+  let directChildren = 0;
+  const tagRegex = /<\/?([a-zA-Z][a-zA-Z0-9:-]*)\b[^>]*>/g;
+
+  for (const match of inner.matchAll(tagRegex)) {
+    const rawTag = match[0];
+    const tagName = match[1].toLowerCase();
+    const isClosing = rawTag.startsWith("</");
+    const isSelfClosing = rawTag.endsWith("/>") || VOID_TAGS.has(tagName);
+
+    if (!isClosing) {
+      if (depth === 0) {
+        directChildren++;
+      }
+      if (!isSelfClosing) {
+        depth++;
+      }
+    } else if (depth > 0) {
+      depth--;
+    }
+  }
+
+  return directChildren;
+}
+
 function short(text: string): string {
   const cleaned = text.replace(/\s+/g, " ").trim();
   return cleaned.length > 40 ? `${cleaned.slice(0, 40)}…` : cleaned;
@@ -123,14 +177,30 @@ export function lintLabHtml(html: string): string[] {
     }
   }
 
-  // <input> é permitido apenas com type="range".
+  // <input> é permitido apenas com type="range", com limite de até 3 sliders para não poluir o widget.
+  let rangeInputCount = 0;
   for (const match of markupOnly.matchAll(/<\s*input\b([^>]*)>/gi)) {
     const typeVal = getAttr(match[1], "type")?.trim().toLowerCase();
     if (typeVal !== "range") {
       issues.push(
         `Apenas <input type="range"> é permitido (recebido: "${short(match[0])}").`,
       );
+    } else {
+      rangeInputCount++;
     }
+  }
+  if (rangeInputCount > 3) {
+    issues.push(
+      `Foram encontrados ${rangeInputCount} sliders (<input type="range">); use no máximo 3 controles para manter o visual compacto.`,
+    );
+  }
+
+  // Limite de blocos verticais filhos diretos de .g-root (evita "página longa" com scroll).
+  const rootChildrenCount = countRootDirectChildren(markupOnly);
+  if (rootChildrenCount > 3) {
+    issues.push(
+      `<div class="g-root"> tem ${rootChildrenCount} blocos filhos diretos; use no máximo 3 blocos de primeiro nível (ex.: .g-controls + .g-scene/.g-split + .g-status/.g-toolbar) para o componente caber na tela sem scroll.`,
+    );
   }
 
   // Blocos <style> livres são proibidos no Kit v2.
@@ -256,9 +326,15 @@ export function lintLabHtml(html: string): string[] {
     } else {
       const parts = viewBox.trim().split(/[\s,]+/).map(Number);
       const vbWidth = parts[2];
+      const vbHeight = parts[3];
       if (parts.length !== 4 || !Number.isFinite(vbWidth) || vbWidth < 420 || vbWidth > 640) {
         issues.push(
           `viewBox="${viewBox}" fora da escala 1:1 permitida (largura deve ficar entre 420 e 640).`,
+        );
+      }
+      if (parts.length === 4 && Number.isFinite(vbHeight) && vbHeight > 320) {
+        issues.push(
+          `viewBox="${viewBox}" tem altura ${vbHeight} (máximo permitido: 320) — mantenha o SVG horizontal/compacto para evitar scroll vertical.`,
         );
       }
     }

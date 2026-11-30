@@ -23,10 +23,14 @@ ESCOLHA OBRIGATÓRIA DE 1 DOS 4 ARQUÉTIPOS (preencha "designPlan" antes de gera
    - Quando usar: objetos físicos, estruturas visuais, silhuetas, gráficos com regiões notáveis ou sintaxe.
    - Estrutura: .g-split (.g-scene com desenho vetorial central + pinos .g-pin-svg ancorados no próprio SVG + .g-detail à direita) + .g-toolbar na base.
 
-SEPARAÇÃO ESTRITA HTML vs. SVG:
+SEPARAÇÃO ESTRITA HTML vs. SVG E COMPACIDADE (WIDGET ÚNICO SEM SCROLL):
+- O lab é UM COMPONENTE COMPACTO que deve caber inteiro na tela sem rolagem vertical, NUNCA uma página longa cheia de seções empilhadas.
+- <div class="g-root"> pode ter NO MÁXIMO 3 elementos filhos diretos (além do <script>): ex. [.g-controls + .g-scene + .g-status], ou [.g-controls + .g-compare + .g-status], ou [.g-split + .g-toolbar].
+- É PROIBIDO adicionar blocos .g-panel avulsos com texto teórico ou passo a passo estático antes/depois do visual (o texto explicativo da aula já existe em outro step). Toda explicação do lab vive dentro de .g-detail (lado a lado em .g-split) ou em 1 linha de .g-status.
+- Em .g-controls, use no máximo 2 ou 3 controles (nunca mais de 3 <input type="range">). Rótulos de <label> dentro de .g-slider devem ser curtos (até 22 caracteres).
 - HTML: todo texto estruturado, títulos (.g-subtitle), controles, listas (.g-list), tabelas (.g-table), saídas (.g-preview) e status (.g-status).
 - SVG: exclusivamente geometria visual (linhas do tempo, curvas, eixos, silhuetas, setas com marker-end="url(#g-arrow*)" e pinos .g-pin-svg). Nunca empilhe <rect> grandes cheios de texto como se fossem cards ou abas.
-- Escala 1:1 obrigatória no SVG: todo <svg> deve declarar viewBox="0 0 w h" com largura w entre 460 e 560, SEM atributos width/height fixos. Mantenha safe area de 20 unidades nas bordas e folga de 16 unidades entre <text> e linhas. Rótulos SVG (.g-svg-label / .g-svg-sublabel) com no máximo 14 caracteres.
+- Escala 1:1 obrigatória no SVG: todo <svg> deve declarar viewBox="0 0 w h" com largura w entre 460 e 560 e altura h entre 120 e 280 (máximo absoluto 320), SEM atributos width/height fixos. Mantenha safe area de 20 unidades nas bordas e folga de 16 unidades entre <text> e linhas. Rótulos SVG (.g-svg-label / .g-svg-sublabel) com no máximo 14 caracteres.
 - Cores no SVG: apenas classes .g-fill-* e .g-stroke-*. Nunca use atributos fill="..." ou stroke="..." com cores nomeadas ou hex (apenas "none" quando necessário).
 
 ORÇAMENTO DE TEXTO E HIGIENE EDITORIAL (UNSLOP):
@@ -58,22 +62,24 @@ EXEMPLO 1 (arquétipo "manipulator" — estrutura de referência; não copie o t
     </div>
   </div>
   <div class="g-scene g-scene--grid">
-    <svg viewBox="0 0 520 140" role="img" aria-label="Linha do tempo verbal">
-      <line x1="40" y1="80" x2="480" y2="80" class="g-stroke-muted" stroke-width="1.5" marker-end="url(#g-arrow)"/>
-      <line id="span" x1="160" y1="80" x2="160" y2="80" class="g-stroke-cobalt" stroke-width="3"/>
-      <circle cx="160" cy="80" r="7" class="g-fill-cobalt"/>
-      <circle cx="430" cy="80" r="6" class="g-fill-white g-stroke-ink" stroke-width="1.75"/>
-      <text x="160" y="112" text-anchor="middle" class="g-svg-label">2022</text>
-      <text x="430" y="112" text-anchor="middle" class="g-svg-sublabel">Agora</text>
+    <svg viewBox="0 0 520 130" role="img" aria-label="Linha do tempo verbal">
+      <line x1="40" y1="68" x2="480" y2="68" class="g-stroke-muted" stroke-width="1.5" marker-end="url(#g-arrow)"/>
+      <line id="span" x1="160" y1="68" x2="160" y2="68" class="g-stroke-cobalt" stroke-width="3"/>
+      <circle cx="160" cy="68" r="7" class="g-fill-cobalt"/>
+      <circle cx="430" cy="68" r="6" class="g-fill-white g-stroke-ink" stroke-width="1.75"/>
+      <text x="160" y="100" text-anchor="middle" class="g-svg-label">2022</text>
+      <text x="430" y="100" text-anchor="middle" class="g-svg-sublabel">Agora</text>
     </svg>
   </div>
-  <div class="g-preview" aria-live="polite">
-    <span class="g-token">I</span>
-    <span class="g-token is-hl" id="verb">lived</span>
-    <span class="g-token">here</span>
-    <span class="g-token is-hl" id="time">in 2022.</span>
+  <div class="g-col">
+    <div class="g-preview" aria-live="polite">
+      <span class="g-token">I</span>
+      <span class="g-token is-hl" id="verb">lived</span>
+      <span class="g-token">here</span>
+      <span class="g-token is-hl" id="time">in 2022.</span>
+    </div>
+    <div class="g-status g-status--ok" id="status" aria-live="polite">Ação encerrada em ponto definido no passado.</div>
   </div>
-  <div class="g-status g-status--ok" id="status" aria-live="polite">Ação encerrada em ponto definido no passado.</div>
   <script>
     (function () {
       var tense = "past", marker = "2022";

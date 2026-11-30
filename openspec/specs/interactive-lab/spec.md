@@ -40,7 +40,8 @@ A aprovação do lab SHALL ser automática, sem dev no loop e **somente** pelo l
   - no script: `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `import(`, `eval`, `new Function`, `window.parent/top/opener`, `postMessage`, storage, `document.cookie`, `alert/confirm/prompt`, navegação por `location`, `setInterval` sem `clearInterval`;
   - referências externas em `src`/`href`/`url()` e `@import`;
   - hex fora da paleta, `rgb()/hsl()` literais, atributos `fill`/`stroke` hardcoded com cores nomeadas/hex (fora de `none`, `transparent`, `currentColor` ou `url(#g-arrow...)`);
-  - `<svg>` sem `viewBox` com largura entre `420` e `640`, ou com `width`/`height` fixos;
+  - `<svg>` sem `viewBox` com largura entre `420` e `640`, com altura acima de `320`, ou com `width`/`height` fixos;
+  - mais de `3` sliders (`<input type="range">`) ou mais de `3` blocos filhos diretos em `<div class="g-root">` (ignorando `<script>`);
   - `>= 3` `<rect>` grandes (`width >= 150`, `height >= 36`) com preenchimento saturado ou `>= 4` classes `.g-fill-*` distintas em `<rect>` no mesmo `<svg>` (regra anti-arco-íris);
   - título duplicado (`<h1>` ou `<h2 class="g-title">`), emojis ou pontos de exclamação (`!`) no texto visível;
   - ausência da raiz `g-root` ou HTML acima de 30.000 caracteres.

@@ -23,11 +23,13 @@ describe("lintLabHtml v2", () => {
           <text x="450" y="148" class="g-svg-sublabel">Tempo</text>
         </svg>
       </div>
-      <div class="g-preview">
-        <span class="g-token">Montante final:</span>
-        <span class="g-token is-hl g-num">R$ 2.158</span>
+      <div class="g-col">
+        <div class="g-preview">
+          <span class="g-token">Montante final:</span>
+          <span class="g-token is-hl g-num">R$ 2.158</span>
+        </div>
+        <div class="g-status g-status--ok">Crescimento composto ativo sobre o saldo acumulado.</div>
       </div>
-      <div class="g-status g-status--ok">Crescimento composto ativo sobre o saldo acumulado.</div>
     </div>`;
 
     assert.deepEqual(lintLabHtml(html), []);
@@ -152,5 +154,23 @@ describe("lintLabHtml v2", () => {
       <script>const ok = !false; if (!ok) {}</script>
     </div>`;
     assert.deepEqual(lintLabHtml(html), []);
+  });
+
+  it("rejects more than 3 direct children in .g-root, more than 3 range sliders, and tall SVG viewBox (>320)", () => {
+    const html = `<div class="g-root">
+      <div class="g-controls">
+        <div class="g-slider"><label>A</label><span class="g-num">1</span><input type="range" /></div>
+        <div class="g-slider"><label>B</label><span class="g-num">2</span><input type="range" /></div>
+        <div class="g-slider"><label>C</label><span class="g-num">3</span><input type="range" /></div>
+        <div class="g-slider"><label>D</label><span class="g-num">4</span><input type="range" /></div>
+      </div>
+      <div class="g-scene"><svg viewBox="0 0 500 420"></svg></div>
+      <div class="g-panel"><p class="g-text">Texto extra.</p></div>
+      <div class="g-status">Status final.</div>
+    </div>`;
+    const issues = lintLabHtml(html);
+    assert.ok(issues.some((i) => i.includes("4 sliders")));
+    assert.ok(issues.some((i) => i.includes("4 blocos filhos diretos")));
+    assert.ok(issues.some((i) => i.includes("altura 420")));
   });
 });
