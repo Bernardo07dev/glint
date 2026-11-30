@@ -25,15 +25,19 @@ export function SplashGate({
   renderAnimation,
   children,
 }: SplashGateProps) {
-  const [visible, setVisible] = useState<boolean>(() => {
-    if (typeof window === "undefined" || !storageKey) return true;
-    try {
-      return window.sessionStorage.getItem(storageKey) !== "1";
-    } catch {
-      return true;
-    }
-  });
+  const [visible, setVisible] = useState<boolean>(true);
   const [isExiting, setIsExiting] = useState(false);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      if (window.sessionStorage.getItem(storageKey) === "1") {
+        setVisible(false);
+      }
+    } catch {
+      // Ignora falhas de acesso em navegação privada
+    }
+  }, [storageKey]);
 
   const dismiss = useCallback(() => {
     if (isExiting || !visible) return;

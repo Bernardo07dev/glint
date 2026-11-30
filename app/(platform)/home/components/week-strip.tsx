@@ -70,9 +70,9 @@ export function WeekStrip({
                 type="button"
                 onClick={() => handleChangeWeek(0)}
                 aria-label="Voltar para hoje"
-                className="inline-flex h-8 sm:h-8.5 items-center gap-1 px-2.5 sm:px-3 rounded-xl bg-[#E8F0FE]/60 border border-[#5B8DEF]/25 text-xs font-semibold text-[#5B8DEF] hover:bg-[#5B8DEF] hover:text-white hover:border-[#5B8DEF] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex h-7 items-center gap-1 px-2 sm:px-2.5 rounded-lg bg-[#E8F0FE]/60 border border-[#5B8DEF]/25 text-[11px] font-semibold text-[#5B8DEF] hover:bg-[#5B8DEF] hover:text-white hover:border-[#5B8DEF] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
               >
-                <ArrowUturnCcwLeft className="size-3 shrink-0" aria-hidden="true" />
+                <ArrowUturnCcwLeft className="size-2.5 shrink-0" aria-hidden="true" />
                 <span className="sm:hidden">Hoje</span>
                 <span className="hidden sm:inline">Voltar para hoje</span>
               </button>

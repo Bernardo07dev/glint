@@ -136,13 +136,13 @@ export function MonthCalendarPopover({
         aria-expanded={open}
         aria-label="Abrir calendário do mês"
         title="Calendário do mês"
-        className={`inline-flex items-center justify-center size-8 sm:size-8.5 rounded-xl border transition-colors cursor-pointer ${
+        className={`inline-flex items-center justify-center size-7 rounded-lg border transition-colors cursor-pointer ${
           open
             ? "bg-[#E8F0FE] border-[#5B8DEF]/40 text-[#5B8DEF]"
             : "bg-white/70 border-[#2D3142]/10 text-[#646B82] hover:bg-[#E8F0FE]/70 hover:border-[#5B8DEF]/30 hover:text-[#5B8DEF]"
         }`}
       >
-        <Calendar className="size-4" />
+        <Calendar className="size-3.5" />
       </button>
 
       {open && (

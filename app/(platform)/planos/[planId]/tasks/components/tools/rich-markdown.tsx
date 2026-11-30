@@ -1,7 +1,7 @@
 "use client";
 
 import "katex/dist/katex.min.css";
-import { isValidElement, memo, useState, type ReactNode } from "react";
+import { Children, isValidElement, memo, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -94,11 +94,51 @@ function CodeBlock({
   );
 }
 
-const REMARK_PLUGINS = [remarkGfm, remarkMath];
+const REMARK_PLUGINS: Parameters<typeof ReactMarkdown>[0]["remarkPlugins"] = [
+  remarkGfm,
+  [remarkMath, { singleDollarTextMath: false }],
+];
 const REHYPE_PLUGINS: Parameters<typeof ReactMarkdown>[0]["rehypePlugins"] = [
   [rehypeHighlight, { detect: false }],
-  rehypeKatex,
+  [rehypeKatex, { strict: false }],
 ];
+
+function parseTableChildren(children: ReactNode): {
+  headers: ReactNode[];
+  rows: ReactNode[][];
+} | null {
+  const sections = Children.toArray(children).filter(isValidElement);
+  if (sections.length < 2) return null;
+
+  const thead = sections[0];
+  const tbody = sections[1];
+
+  const headRows = Children.toArray(
+    (thead.props as { children?: ReactNode }).children,
+  ).filter(isValidElement);
+  if (headRows.length === 0) return null;
+
+  const headers = Children.toArray(
+    (headRows[0].props as { children?: ReactNode }).children,
+  )
+    .filter(isValidElement)
+    .map((th) => (th.props as { children?: ReactNode }).children);
+
+  const bodyRows = Children.toArray(
+    (tbody.props as { children?: ReactNode }).children,
+  ).filter(isValidElement);
+
+  const rows = bodyRows
+    .map((tr) =>
+      Children.toArray((tr.props as { children?: ReactNode }).children)
+        .filter(isValidElement)
+        .map((td) => (td.props as { children?: ReactNode }).children),
+    )
+    .filter((row) => row.length > 0);
+
+  if (headers.length === 0 || rows.length === 0) return null;
+  return { headers, rows };
+}
 
 const MARKDOWN_COMPONENTS: Components = {
   pre({ children }) {
@@ -140,34 +180,84 @@ const MARKDOWN_COMPONENTS: Components = {
     );
   },
   p({ children }) {
-    return <p className="max-w-[78ch] leading-[1.7]">{children}</p>;
+    return <p className="leading-[1.7]">{children}</p>;
   },
   ul({ children }) {
     return (
-      <ul className="max-w-[78ch] list-disc space-y-2 pl-5 marker:text-[#5B8DEF]">
+      <ul className="list-disc space-y-2 pl-5 marker:text-[#5B8DEF]">
         {children}
       </ul>
     );
   },
   ol({ children }) {
     return (
-      <ol className="max-w-[78ch] list-decimal space-y-2 pl-5 marker:font-semibold marker:text-[#5B8DEF]">
+      <ol className="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-[#5B8DEF]">
         {children}
       </ol>
     );
   },
   blockquote({ children }) {
     return (
-      <blockquote className="my-4 max-w-[78ch] rounded-r-2xl border-l-[3px] border-[#FF9B85] bg-[#FFF0E5]/75 px-4 py-3.5 text-[13px] leading-[1.65] text-[#2D3142]/90">
+      <blockquote className="my-4 rounded-r-2xl border-l-[3px] border-[#FF9B85] bg-[#FFF0E5]/75 px-4 py-3.5 text-[13px] leading-[1.65] text-[#2D3142]/90">
         {children}
       </blockquote>
     );
   },
   table({ children }) {
+    const parsed = parseTableChildren(children);
+
     return (
-      <div className="my-4 overflow-x-auto rounded-2xl border border-[#2D3142]/10 bg-white">
-        <table className="w-full text-left text-[13px]">{children}</table>
-      </div>
+      <>
+        {parsed && (
+          <div className="my-4 space-y-3 sm:hidden">
+            {parsed.rows.map((row, rIdx) => (
+              <div
+                key={rIdx}
+                className="overflow-hidden rounded-2xl border border-[#2D3142]/10 bg-white"
+              >
+                <div className="border-b border-[#2D3142]/8 bg-[#F3EFE6]/75 px-4 py-2.5 space-y-0.5">
+                  {parsed.headers[0] && (
+                    <div className="text-[11px] font-medium text-[#646B82]">
+                      {parsed.headers[0]}
+                    </div>
+                  )}
+                  <div className="text-[13.5px] font-semibold leading-snug text-[#2D3142]">
+                    {row[0]}
+                  </div>
+                </div>
+
+                {row.length > 1 && (
+                  <div className="divide-y divide-[#2D3142]/6 px-4 py-1">
+                    {row.slice(1).map((cell, cIdx) => {
+                      const header = parsed.headers[cIdx + 1];
+                      return (
+                        <div key={cIdx} className="py-2.5 space-y-0.5">
+                          {header && (
+                            <div className="text-[11px] font-semibold text-[#646B82]">
+                              {header}
+                            </div>
+                          )}
+                          <div className="text-[13px] leading-[1.6] text-[#2D3142]/90">
+                            {cell}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div
+          className={`my-4 overflow-x-auto rounded-2xl border border-[#2D3142]/10 bg-white ${
+            parsed ? "hidden sm:block" : ""
+          }`}
+        >
+          <table className="w-full text-left text-[13px]">{children}</table>
+        </div>
+      </>
     );
   },
   thead({ children }) {

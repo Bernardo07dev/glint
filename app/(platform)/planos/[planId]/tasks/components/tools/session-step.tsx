@@ -371,67 +371,75 @@ export function SessionStep({
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#F3EFE6]/65 text-[#2D3142]">
       {/* TOP BAR ESTILO LEETCODE */}
-      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[#2D3142]/10 bg-[#FFFDF8] px-3 sm:px-4">
-        {/* Esquerda: Voltar + Título da Task + Toggle da coluna esquerda */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+      <header className="flex h-13 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-[#2D3142]/10 bg-[#FFFDF8] px-3 sm:px-4">
+        {/* Esquerda: Voltar + Título da Task */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link
             href={`/planos/${planId}`}
             title="Voltar ao plano"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3EFE6] px-2.5 py-1.5 text-xs font-semibold text-[#2D3142]/85 transition-colors hover:bg-[#EAE4D7] cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F3EFE6] px-2.5 py-1.5 text-xs font-semibold text-[#2D3142]/85 transition-colors hover:bg-[#EAE4D7] cursor-pointer"
           >
             <ArrowLeft className="size-3.5 shrink-0" />
             <span className="hidden sm:inline">Plano</span>
           </Link>
 
-          <div className="h-4 w-px bg-[#2D3142]/10 hidden sm:block" />
+          <div className="h-4 w-px bg-[#2D3142]/10 hidden sm:block shrink-0" />
 
           <h1
-            className="truncate font-display text-sm sm:text-base font-semibold tracking-tight text-[#2D3142] max-w-[24ch] sm:max-w-[38ch] xl:max-w-[52ch]"
+            className="truncate font-display text-sm sm:text-base font-semibold tracking-tight text-[#2D3142]"
             title={taskTitle}
           >
             {taskTitle}
           </h1>
         </div>
 
-        {/* Direita: Controles de Passo + Modo Tela Cheia */}
+        {/* Direita: Controles de Passo agrupados + Modo Tela Cheia */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {onBack && (
+          <div className="inline-flex items-center gap-1 rounded-2xl border border-[#2D3142]/8 bg-[#F3EFE6]/75 p-1">
             <button
               type="button"
               onClick={onBack}
+              disabled={!onBack}
               title="Passo anterior"
               aria-label="Passo anterior"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F3EFE6] px-2.5 py-1.5 sm:px-3 text-xs font-semibold text-[#2D3142]/85 transition-colors hover:bg-[#eae4d7] cursor-pointer"
+              className="inline-flex size-7 items-center justify-center rounded-xl bg-white/80 text-[#2D3142]/85 transition-colors hover:bg-white cursor-pointer disabled:opacity-35 disabled:hover:bg-white/80 disabled:cursor-not-allowed"
             >
               <ArrowLeft className="size-3.5" />
-              <span className="hidden sm:inline">Anterior</span>
             </button>
-          )}
 
-          <span className="sm:hidden shrink-0 px-1 text-xs font-semibold tabular-nums text-[#646B82]">
-            {stepIndex + 1}/{totalSteps}
-          </span>
+            <span className="shrink-0 px-1.5 sm:px-2 text-[11px] sm:text-xs font-semibold tabular-nums text-[#2D3142]">
+              <span className="hidden sm:inline text-[#646B82] font-medium">
+                Passo{" "}
+              </span>
+              {stepIndex + 1}
+              <span className="text-[#646B82]/60 font-normal">/</span>
+              {totalSteps}
+            </span>
 
-          {onNext && (
-            <button
-              type="button"
-              onClick={onNext}
-              title={nextLabel}
-              aria-label={nextLabel}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 sm:px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-                nextPrimary
-                  ? "bg-[#FF9B85] text-white hover:bg-[#f28972]"
-                  : "bg-[#F3EFE6] text-[#646B82] hover:bg-[#eae4d7]"
-              }`}
-            >
-              <span className="hidden sm:inline">{nextLabel}</span>
-              {stepIndex + 1 < totalSteps ? (
-                <ArrowRight className="size-3.5" />
-              ) : (
-                <CircleCheck className="size-3.5" />
-              )}
-            </button>
-          )}
+            {onNext && (
+              <button
+                type="button"
+                onClick={onNext}
+                title={nextLabel}
+                aria-label={nextLabel}
+                className={`inline-flex h-7 items-center justify-center gap-1 rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                  nextPrimary
+                    ? "bg-[#FF9B85] text-white shadow-2xs hover:bg-[#f28972]"
+                    : "bg-white/80 text-[#646B82] hover:bg-white"
+                }`}
+              >
+                <span className="sm:hidden">
+                  {stepIndex + 1 < totalSteps ? "Próximo" : "Concluir"}
+                </span>
+                <span className="hidden sm:inline">{nextLabel}</span>
+                {stepIndex + 1 < totalSteps ? (
+                  <ArrowRight className="size-3.5 shrink-0" />
+                ) : (
+                  <CircleCheck className="size-3.5 shrink-0" />
+                )}
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
@@ -565,6 +573,38 @@ export function SessionStep({
           aria-label="Conteúdo do passo"
           className="flex flex-1 min-w-0 min-h-0 flex-col overflow-hidden rounded-none border-0 bg-white sm:rounded-2xl sm:border sm:border-[#2D3142]/10 sm:shadow-2xs"
         >
+          {/* Trilha horizontal de steps no mobile (< md, onde a StepTrail vertical fica oculta) */}
+          {totalSteps > 1 && (
+            <div
+              role="navigation"
+              aria-label="Passos da sessão"
+              className="flex md:hidden items-center gap-1.5 border-b border-[#2D3142]/6 bg-[#FFFDF8]/70 px-4 py-2"
+            >
+              {Array.from({ length: totalSteps }).map((_, i) => {
+                const isCurrent = i === stepIndex;
+                const isPast = i < stepIndex;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => onSelectStep?.(i)}
+                    aria-current={isCurrent ? "step" : undefined}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1 px-2 text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                      isCurrent
+                        ? "bg-[#E8F0FE] text-[#3E6FD6] ring-1 ring-[#5B8DEF]/35"
+                        : isPast
+                          ? "bg-[#95E1B0]/30 text-[#1F5134]"
+                          : "bg-[#F3EFE6]/80 text-[#646B82]"
+                    }`}
+                  >
+                    {isPast && <Check className="size-3 shrink-0 stroke-[2.5]" />}
+                    <span>Passo {i + 1}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Barra superior do Painel Direito */}
           <div className="flex h-11 sm:h-12 shrink-0 items-center justify-between gap-3 px-4 sm:pt-1">
             <div className="flex min-w-0 items-center gap-2">
@@ -589,12 +629,12 @@ export function SessionStep({
               className={`h-full overflow-y-auto sm:px-8 sm:pt-4 sm:pb-7 md:pr-16 lg:px-10 lg:pr-18 ${
                 step.toolRef === "video"
                   ? "px-0 pt-0 pb-24"
-                  : "px-4 py-5 pb-24"
+                  : "px-4 py-0 pb-24"
               }`}
             >
               <div className="mx-auto w-full max-w-5xl space-y-4">
                 {step.toolRef !== "video" && (
-                  <div className="px-4 pt-4 sm:p-0">
+                  <div className="pt-4 sm:p-0">
                     {summarySection}
                   </div>
                 )}
@@ -611,6 +651,41 @@ export function SessionStep({
                   </div>
                 )}
                 {children(step.toolRef === "video" ? summarySection : null)}
+
+                {/* Rodapé de navegação ao final do conteúdo */}
+                <div className="flex items-center justify-between gap-3 border-t border-[#2D3142]/8 pt-5 mt-8">
+                  {onBack ? (
+                    <button
+                      type="button"
+                      onClick={onBack}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3EFE6] px-3.5 py-2 text-xs font-semibold text-[#2D3142]/85 transition-colors hover:bg-[#EAE4D7] cursor-pointer"
+                    >
+                      <ArrowLeft className="size-3.5" />
+                      <span>Passo anterior</span>
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+
+                  {onNext && (
+                    <button
+                      type="button"
+                      onClick={onNext}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        nextPrimary
+                          ? "bg-[#FF9B85] text-white shadow-2xs hover:bg-[#f28972]"
+                          : "bg-[#F3EFE6] text-[#646B82] hover:bg-[#EAE4D7]"
+                      }`}
+                    >
+                      <span>{nextLabel}</span>
+                      {stepIndex + 1 < totalSteps ? (
+                        <ArrowRight className="size-3.5" />
+                      ) : (
+                        <CircleCheck className="size-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

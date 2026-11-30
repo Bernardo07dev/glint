@@ -48,6 +48,14 @@ export function PlanTrail({
   const remainingTasks = Math.max(0, totalTasks - completedTasks);
   const progressPct =
     totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const ringRadius = 18.5;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const arcAngle = Math.max(
+    Math.PI / 2.5,
+    (Math.min(Math.max(progressPct, 8), 95) / 100) * 2 * Math.PI,
+  );
+  const gradX2 = 22 + ringRadius * Math.cos(arcAngle);
+  const gradY2 = 22 + ringRadius * Math.sin(arcAngle);
   const currentTaskId = allTasks.find(
     (t) => getTaskStatus(t) !== "completed",
   )?.taskId;
@@ -56,15 +64,88 @@ export function PlanTrail({
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 pt-6 sm:pt-9 space-y-8">
       {/* Topo editorial */}
       <header className="space-y-5">
-        <Link
-          href="/planos"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#646B82] hover:text-[#2D3142] cursor-pointer"
-        >
-          <ArrowLeft className="size-4" />
-          <span>Voltar para Planos</span>
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link
+            href="/planos"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#646B82] hover:text-[#2D3142] cursor-pointer"
+          >
+            <ArrowLeft className="size-4" />
+            <span>Voltar para Planos</span>
+          </Link>
 
-        <h1 className="font-display text-xl sm:text-2xl font-medium text-[#2D3142] leading-snug ">
+          {totalTasks > 0 && (
+            <div
+              role="progressbar"
+              aria-label="Progresso do plano"
+              aria-valuemin={0}
+              aria-valuemax={totalTasks}
+              aria-valuenow={completedTasks}
+              title={`${completedTasks} de ${totalTasks} sessões concluídas (${progressPct}%)`}
+              className="relative inline-flex size-10 sm:size-11 shrink-0 items-center justify-center rounded-full shadow-[0_1px_2px_rgba(45,49,66,0.05)]"
+            >
+              <svg
+                className="size-full"
+                viewBox="0 0 44 44"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient
+                    id="plan-progress-gradient"
+                    gradientUnits="userSpaceOnUse"
+                    x1="40.5"
+                    y1="22"
+                    x2={gradX2}
+                    y2={gradY2}
+                  >
+                    <stop offset="0%" stopColor="#5B8DEF" />
+                    <stop offset="52%" stopColor="#8B6CEF" />
+                    <stop offset="100%" stopColor="#F05252" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="22"
+                  cy="22"
+                  r={ringRadius}
+                  fill="#FFFDF8"
+                  stroke="#E8E2D5"
+                  strokeWidth="3.5"
+                />
+                {completedTasks > 0 && (
+                  <circle
+                    cx="22"
+                    cy="22"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="url(#plan-progress-gradient)"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    transform="rotate(-90 22 22)"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={
+                      ringCircumference * (1 - progressPct / 100)
+                    }
+                    className="transition-[stroke-dashoffset] duration-500 ease-out"
+                  />
+                )}
+              </svg>
+              <span className="absolute inset-0 flex items-center justify-center font-sans tabular-nums leading-none tracking-tight select-none">
+                <span className="inline-flex items-baseline">
+                  <span className="text-[11px] sm:text-xs font-bold text-[#2D3142]">
+                    {completedTasks}
+                  </span>
+                  <span className="mx-[0.5px] text-[9px] sm:text-[10px] font-medium text-[#646B82]/55">
+                    /
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-[#646B82]">
+                    {totalTasks}
+                  </span>
+                </span>
+              </span>
+            </div>
+          )}
+        </div>
+
+        <h1 className="font-display text-xl sm:text-2xl font-medium text-[#2D3142] leading-snug">
           {title}
         </h1>
 
@@ -199,48 +280,6 @@ export function PlanTrail({
                 ))}
               </ul>
             )}
-          </div>
-        )}
-
-        {totalTasks > 0 && (
-          <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-              <div className="flex items-center gap-2 text-[#646B82]">
-                <span className="font-semibold text-[#2D3142]">
-                  {completedTasks} de {totalTasks}{" "}
-                  {totalTasks === 1 ? "sessão" : "sessões"}
-                </span>
-                <span aria-hidden="true" className="text-[#646B82]/50">
-                  ·
-                </span>
-                <span>
-                  {remainingTasks === 0
-                    ? "Plano concluído"
-                    : remainingTasks === 1
-                      ? "Falta 1 sessão"
-                      : `Faltam ${remainingTasks} sessões`}
-                </span>
-              </div>
-              <span className="font-semibold text-[#2D3142]">
-                {progressPct}%
-              </span>
-            </div>
-
-            <div
-              role="progressbar"
-              aria-label="Progresso do plano"
-              aria-valuemin={0}
-              aria-valuemax={totalTasks}
-              aria-valuenow={completedTasks}
-              className="h-2 w-full overflow-hidden rounded-full bg-[#F3EFE6]"
-            >
-              <div
-                className={`h-full rounded-full transition-[width] duration-500 ease-out ${
-                  remainingTasks === 0 ? "bg-[#95E1B0]" : "bg-[#5B8DEF]"
-                }`}
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
           </div>
         )}
       </header>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRightFromSquare, BookOpen, Clock, Link as LinkIcon } from "@gravity-ui/icons";
+import { ArrowUpRightFromSquare, BookOpen, Link as LinkIcon } from "@gravity-ui/icons";
 import { RichMarkdown } from "./rich-markdown";
 import type { ConceptExplainerData } from "./types";
 
@@ -24,13 +24,6 @@ export function ConceptExplainer({ explainer }: { explainer: ConceptExplainerDat
             {explainer.title}
           </h3>
         </div>
-
-        {typeof explainer.estimatedReadMinutes === "number" && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#F3EFE6] px-2.5 py-1 text-xs font-medium tabular-nums text-[#646B82]">
-            <Clock className="size-3.5" />
-            <span>~{explainer.estimatedReadMinutes} min de leitura</span>
-          </span>
-        )}
       </header>
 
       <RichMarkdown markdown={explainer.markdown} />
