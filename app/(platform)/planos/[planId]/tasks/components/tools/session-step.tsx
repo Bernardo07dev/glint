@@ -371,13 +371,13 @@ export function SessionStep({
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#F3EFE6]/65 text-[#2D3142]">
       {/* TOP BAR ESTILO LEETCODE */}
-      <header className="flex h-13 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-[#2D3142]/10 bg-[#FFFDF8] px-3 sm:px-4">
+      <header className="flex h-13 shrink-0 items-center justify-between gap-2 sm:gap-3 bg-[#F7F3ED] px-3 sm:px-4">
         {/* Esquerda: Voltar + Título da Task */}
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link
             href={`/planos/${planId}`}
             title="Voltar ao plano"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F3EFE6] px-2.5 py-1.5 text-xs font-semibold text-[#2D3142]/85 transition-colors hover:bg-[#EAE4D7] cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#2D3142]/10 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2D3142] shadow-2xs transition-colors hover:border-[#5B8DEF]/35 hover:bg-[#E8F0FE] hover:text-[#3E6FD6] cursor-pointer"
           >
             <ArrowLeft className="size-3.5 shrink-0" />
             <span className="hidden sm:inline">Plano</span>
@@ -395,14 +395,14 @@ export function SessionStep({
 
         {/* Direita: Controles de Passo agrupados + Modo Tela Cheia */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="inline-flex items-center gap-1 rounded-2xl border border-[#2D3142]/8 bg-[#F3EFE6]/75 p-1">
+          <div className="inline-flex items-center gap-1 rounded-2xl border border-[#2D3142]/10 bg-white/95 p-1 shadow-2xs">
             <button
               type="button"
               onClick={onBack}
               disabled={!onBack}
               title="Passo anterior"
               aria-label="Passo anterior"
-              className="inline-flex size-7 items-center justify-center rounded-xl bg-white/80 text-[#2D3142]/85 transition-colors hover:bg-white cursor-pointer disabled:opacity-35 disabled:hover:bg-white/80 disabled:cursor-not-allowed"
+              className="inline-flex size-7 items-center justify-center rounded-xl bg-[#E8F0FE]/80 text-[#3E6FD6] transition-colors hover:bg-[#D8E7FE] cursor-pointer disabled:bg-[#F3EFE6] disabled:text-[#646B82]/45 disabled:hover:bg-[#F3EFE6] disabled:cursor-not-allowed"
             >
               <ArrowLeft className="size-3.5" />
             </button>
@@ -424,8 +424,8 @@ export function SessionStep({
                 aria-label={nextLabel}
                 className={`inline-flex h-7 items-center justify-center gap-1 rounded-xl px-2.5 sm:px-3 text-xs font-semibold transition-colors cursor-pointer ${
                   nextPrimary
-                    ? "bg-[#FF9B85] text-white shadow-2xs hover:bg-[#f28972]"
-                    : "bg-white/80 text-[#646B82] hover:bg-white"
+                    ? "bg-[#FF8C73] text-white shadow-xs hover:bg-[#F27A60]"
+                    : "bg-[#E8F0FE] text-[#3E6FD6] hover:bg-[#D8E7FE]"
                 }`}
               >
                 <span className="sm:hidden">
@@ -468,7 +468,7 @@ export function SessionStep({
       {/* WORKSPACE SPLIT-SCREEN (ESTILO LEETCODE) */}
       <div
         ref={splitContainerRef}
-        className={`relative flex flex-1 min-h-0 w-full gap-0 p-0 sm:p-2.5 ${
+        className={`relative flex flex-1 min-h-0 w-full gap-0 p-0 sm:px-2.5 sm:pb-2.5 sm:pt-0 ${
           isDragging ? "select-none cursor-col-resize" : ""
         }`}
       >
@@ -653,7 +653,11 @@ export function SessionStep({
                 {children(step.toolRef === "video" ? summarySection : null)}
 
                 {/* Rodapé de navegação ao final do conteúdo */}
-                <div className="flex items-center justify-between gap-3 border-t border-[#2D3142]/8 pt-5 mt-8">
+                <div
+                  className={`flex items-center justify-between gap-3 border-t border-[#2D3142]/8 pt-5 mt-8 ${
+                    step.toolRef === "video" ? "px-4 sm:px-0" : ""
+                  }`}
+                >
                   {onBack ? (
                     <button
                       type="button"
